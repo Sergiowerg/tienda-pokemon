@@ -1,0 +1,10 @@
+{
+ "nombre": "Mi tienda Pokémon",
+ "whatsapp": "",
+ "email": "",
+ "margen": 0.05,
+ "precioBase": "low",
+ "precioMinimo": 0.1,
+ "aviso": "",
+ "repo": ""
+}
