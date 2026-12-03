@@ -30,10 +30,12 @@ const ID_RE = /^[A-Za-z0-9._-]{1,40}$/;
 const safeImg = u => typeof u === "string" && /^https:\/\/assets\.tcgdex\.net\/[A-Za-z0-9._\/-]+$/.test(u) ? u : "";
 const str = (v, max) => typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max) : "";
 const num = (v, min, max, d) => { v = Number(v); return Number.isFinite(v) && v >= min && v <= max ? v : d; };
+// número de WhatsApp: solo dígitos; un móvil español de 9 cifras recibe el prefijo 34
+function waNum(v){ let d = String(v ?? "").replace(/\D/g, "").replace(/^00/, ""); if (/^[67]\d{8}$/.test(d)) d = "34" + d; return d.slice(0, 15); }
 function cleanCfg(c){
   c = c && typeof c === "object" ? c : {};
   const email = str(c.email, 120);
-  return {nombre:str(c.nombre, 60) || DEF_CFG.nombre, whatsapp:String(c.whatsapp ?? "").replace(/\D/g, "").slice(0, 15),
+  return {nombre:str(c.nombre, 60) || DEF_CFG.nombre, whatsapp:waNum(c.whatsapp),
     email:/^[^\s@<>"']+@[^\s@<>"']+\.[A-Za-z]{2,}$/.test(email) ? email : "",
     margen:num(c.margen, 0, 2, DEF_CFG.margen), precioBase:["low", "trend", "avg30"].includes(c.precioBase) ? c.precioBase : "low",
     precioMinimo:num(c.precioMinimo, 0, 1000, DEF_CFG.precioMinimo), aviso:str(c.aviso, 200), repo:REPO_RE.test(c.repo || "") ? c.repo : ""};
@@ -673,7 +675,7 @@ async function putFile(path, obj){
   if (cur.status === 401) throw new Error("La clave ha caducado o se ha revocado. Bloquea el panel y configura una clave nueva.");
   const sha = cur.ok ? (await cur.json()).sha : undefined;
   const r = await gh(url, TOKEN, {method:"PUT", body:JSON.stringify({message:"Actualizar " + path + " desde el panel", content:b64(JSON.stringify(obj, null, 1) + "\n"), sha})});
-  if (!r.ok) throw new Error(r.status === 403 || r.status === 404 ? "La clave no tiene permiso de escritura en el repositorio." : "GitHub respondió " + r.status);
+  if (!r.ok) throw new Error(r.status === 403 || r.status === 404 ? "La clave no tiene permiso de escritura en el repositorio. En GitHub edita la clave: «Only select repositories» → " + REPO.split("/")[1] + " y «Contents: Read and write». Después bloquea el panel, borra el acceso y configúralo con la clave nueva." : "GitHub respondió " + r.status);
 }
 async function publish(){
   if (!TOKEN) return lock();
