@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-03T14:55:42.455Z",
+ "actualizado": "2026-12-03T14:58:22.822Z",
  "items": {
   "30th-023": {
    "q": 1,
@@ -624,6 +624,94 @@
    "img": "https://assets.tcgdex.net/en/me/me02/106",
    "set": "Phantasmal Flames",
    "setId": "me02",
+   "lang": "Español",
+   "cond": "Near Mint",
+   "precio": null
+  },
+  "me01-159": {
+   "q": 1,
+   "name": "Mega Gardevoir ex",
+   "n": "159",
+   "img": "https://assets.tcgdex.net/en/me/me01/159",
+   "set": "Mega Evolution",
+   "setId": "me01",
+   "lang": "Español",
+   "cond": "Near Mint",
+   "precio": null
+  },
+  "me01-149": {
+   "q": 1,
+   "name": "Shroodle",
+   "n": "149",
+   "img": "https://assets.tcgdex.net/en/me/me01/149",
+   "set": "Mega Evolution",
+   "setId": "me01",
+   "lang": "Español",
+   "cond": "Near Mint",
+   "precio": null
+  },
+  "me01-150": {
+   "q": 1,
+   "name": "Steelix",
+   "n": "150",
+   "img": "https://assets.tcgdex.net/en/me/me01/150",
+   "set": "Mega Evolution",
+   "setId": "me01",
+   "lang": "Español",
+   "cond": "Near Mint",
+   "precio": null
+  },
+  "me01-145": {
+   "q": 1,
+   "name": "Houndstone",
+   "n": "145",
+   "img": "https://assets.tcgdex.net/en/me/me01/145",
+   "set": "Mega Evolution",
+   "setId": "me01",
+   "lang": "Español",
+   "cond": "Near Mint",
+   "precio": null
+  },
+  "me01-135": {
+   "q": 1,
+   "name": "Exeggutor",
+   "n": "135",
+   "img": "https://assets.tcgdex.net/en/me/me01/135",
+   "set": "Mega Evolution",
+   "setId": "me01",
+   "lang": "Español",
+   "cond": "Near Mint",
+   "precio": null
+  },
+  "sv09-188": {
+   "q": 1,
+   "name": "Iono's Bellibolt ex",
+   "n": "188",
+   "img": "https://assets.tcgdex.net/en/sv/sv09/188",
+   "set": "Journey Together",
+   "setId": "sv09",
+   "lang": "Español",
+   "cond": "Near Mint",
+   "precio": null
+  },
+  "sv09-174": {
+   "q": 1,
+   "name": "Mamoswine ex",
+   "n": "174",
+   "img": "https://assets.tcgdex.net/en/sv/sv09/174",
+   "set": "Journey Together",
+   "setId": "sv09",
+   "lang": "Español",
+   "cond": "Near Mint",
+   "precio": null
+  },
+  "sv09-172": {
+   "q": 1,
+   "name": "Iono's Bellibolt ex",
+   "n": "172",
+   "img": "https://assets.tcgdex.net/en/sv/sv09/172",
+   "set": "Journey Together",
+   "setId": "sv09",
    "lang": "Español",
    "cond": "Near Mint",
    "precio": null
