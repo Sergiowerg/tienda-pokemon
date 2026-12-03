@@ -6,7 +6,7 @@ service cloud.firestore {
     // ---------- utilidades ----------
     function signedIn() { return request.auth != null; }
     function me() { return request.auth.uid; }
-    function isAdmin() { return signedIn() && me() in ['__ADMIN_UID__']; }
+    function isAdmin() { return signedIn() && me() in ['8faIKWDkjNcUSqPZ3Q0jFJ9BYPC2']; }
     function path(c, id) { return /databases/$(db)/documents/$(c)/$(id); }
     function banned() { return exists(path('banned', me())); }
     // usuario con sesión, perfil creado y sin bloquear

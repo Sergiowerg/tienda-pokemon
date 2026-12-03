@@ -1,4 +1,4 @@
-import { SITE, FIREBASE_CONFIG, ADMIN_UIDS } from "./config.js";
+import { SITE, FIREBASE_CONFIG, ADMIN_UIDS } from "./config.js?v=321398";
 
 /* =====================================================================
    CardPrix · mercado de cartas Pokémon entre particulares de Jaén

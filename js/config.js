@@ -12,4 +12,4 @@ export const FIREBASE_CONFIG = {
   appId: "1:948194699924:web:9e28a399916459492ca281",
 };
 // Cuenta(s) moderadoras (UID de Firebase). Debe coincidir con firestore.rules.
-export const ADMIN_UIDS = [];
+export const ADMIN_UIDS = ["8faIKWDkjNcUSqPZ3Q0jFJ9BYPC2"];
