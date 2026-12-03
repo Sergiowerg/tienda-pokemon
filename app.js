@@ -28,6 +28,40 @@ try { localStorage.removeItem("gh-token"); localStorage.removeItem("vendedor"); 
 const REPO_RE = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
 const ID_RE = /^[A-Za-z0-9._-]{1,40}$/;
 const safeImg = u => typeof u === "string" && /^https:\/\/assets\.tcgdex\.net\/[A-Za-z0-9._\/-]+$/.test(u) ? u : "";
+// Classic Collection (30 aniversario): TCGdex aún no tiene sus fotos; se usa la de la carta original reimpresa (misma ilustración)
+const ALT_IMG = {
+"30th-c-001": "https://assets.tcgdex.net/en/base/base1/4",
+"30th-c-002": "https://assets.tcgdex.net/en/ex/ex1/5",
+"30th-c-003": "https://assets.tcgdex.net/en/ex/ex11/11",
+"30th-c-004": "https://assets.tcgdex.net/en/bw/bw10/11",
+"30th-c-005": "https://assets.tcgdex.net/en/gym/gym1/18",
+"30th-c-006": "https://assets.tcgdex.net/en/ex/ex7/19",
+"30th-c-007": "https://assets.tcgdex.net/en/neo/neo1/25",
+"30th-c-008": "https://assets.tcgdex.net/en/sm/sm9/33",
+"30th-c-009": "https://assets.tcgdex.net/en/xy/xy9/41",
+"30th-c-010": "https://assets.tcgdex.net/en/dp/dp6/43",
+"30th-c-011": "https://assets.tcgdex.net/en/pl/pl1/47",
+"30th-c-012": "https://assets.tcgdex.net/en/swsh/swsh4/50",
+"30th-c-013": "https://assets.tcgdex.net/en/sm/sm4/57",
+"30th-c-014": "https://assets.tcgdex.net/en/base/base1/58",
+"30th-c-015": "https://assets.tcgdex.net/en/gym/gym2/69",
+"30th-c-016": "https://assets.tcgdex.net/en/bw/bw6/85",
+"30th-c-017": "https://assets.tcgdex.net/en/sm/sm1/89",
+"30th-c-018": "https://assets.tcgdex.net/en/hgss/hgss4/94",
+"30th-c-019": "https://assets.tcgdex.net/en/hgss/hgss4/99",
+"30th-c-020": "https://assets.tcgdex.net/en/hgss/hgss4/100",
+"30th-c-021": "https://assets.tcgdex.net/en/bw/bw3/101",
+"30th-c-022": "https://assets.tcgdex.net/en/dp/dp4/106",
+"30th-c-023": "https://assets.tcgdex.net/en/xy/xy5/106",
+"30th-c-024": "https://assets.tcgdex.net/en/neo/neo4/106",
+"30th-c-025": "https://assets.tcgdex.net/en/ex/ex10/108",
+"30th-c-026": "https://assets.tcgdex.net/en/swsh/swsh8/114",
+"30th-c-027": "https://assets.tcgdex.net/en/swsh/swsh9/123",
+"30th-c-028": "https://assets.tcgdex.net/en/swsh/swsh1/138",
+"30th-c-029": "https://assets.tcgdex.net/en/ecard/ecard2/149",
+"30th-c-030": "https://assets.tcgdex.net/en/sv/sv02/203"
+};
+const imgFor = (id, img) => safeImg(img) || ALT_IMG[id] || "";
 const str = (v, max) => typeof v === "string" ? v.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max) : "";
 const num = (v, min, max, d) => { v = Number(v); return Number.isFinite(v) && v >= min && v <= max ? v : d; };
 // número de WhatsApp: solo dígitos; un móvil español de 9 cifras recibe el prefijo 34
@@ -44,7 +78,7 @@ function cleanInv(inv){
   const out = Object.create(null), items = inv && typeof inv.items === "object" && inv.items ? inv.items : {};
   for (const [id, v] of Object.entries(items)) {
     if (!ID_RE.test(id) || !v || typeof v !== "object") continue;
-    out[id] = {q:Math.floor(num(v.q, 0, 999, 0)), name:str(v.name, 80), n:str(v.n, 12), img:safeImg(v.img), set:str(v.set, 80),
+    out[id] = {q:Math.floor(num(v.q, 0, 999, 0)), name:str(v.name, 80), n:str(v.n, 12), img:imgFor(id, v.img), set:str(v.set, 80),
       setId:ID_RE.test(v.setId || "") ? v.setId : "", lang:LANGS.includes(v.lang) ? v.lang : "", cond:CONDS.includes(v.cond) ? v.cond : "",
       precio:num(v.precio, 0.01, 100000, null)};
   }
@@ -57,7 +91,7 @@ let active = 0; const queue = [];
 function limited(fn){ return new Promise((res, rej) => { const run = () => { active++; fn().then(res, rej).finally(() => { active--; if (queue.length) queue.shift()(); }); }; active < 6 ? run() : queue.push(run); }); }
 function api(path, slim){
   if (mem.has(path)) return mem.get(path);
-  const key = "tcg1:" + path;
+  const key = "tcg2:" + path;
   try { const s = sessionStorage.getItem(key); if (s) { const v = Promise.resolve(JSON.parse(s)); mem.set(path, v); return v; } } catch(e) {}
   const get = opt => fetch(API + path, opt).then(r => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
   const p = limited(() => get({}).catch(() => get({cache:"reload"})))
@@ -68,7 +102,7 @@ function api(path, slim){
 const pos = v => typeof v === "number" && v > 0 ? v : null;
 function slimCard(d){
   const cm = d.pricing?.cardmarket || {};
-  return {id:d.id, name:d.name, n:d.localId, img:safeImg(d.image), rar:d.rarity || "", ill:d.illustrator || "",
+  return {id:d.id, name:d.name, n:d.localId, img:imgFor(d.id, d.image), rar:d.rarity || "", ill:d.illustrator || "",
     set:{id:d.set?.id, name:d.set?.name, total:d.set?.cardCount?.official}, cmId:cm.idProduct || null,
     cm:{low:pos(cm.low) ?? pos(cm["low-holo"]), trend:pos(cm.trend) ?? pos(cm["trend-holo"]), avg30:pos(cm.avg30) ?? pos(cm["avg30-holo"]), avg7:pos(cm.avg7) ?? pos(cm["avg7-holo"])},
     upd:cm.updated || ""};
@@ -76,12 +110,12 @@ function slimCard(d){
 const CARDS = {};
 const getCard = id => api("/cards/" + encodeURIComponent(id), slimCard).then(c => (CARDS[id] = c, c));
 const getSet = id => api("/sets/" + encodeURIComponent(id), d => ({id:d.id, name:d.name, logo:safeImg(d.logo), date:d.releaseDate || "", serie:d.serie,
-  count:d.cardCount, cards:(d.cards || []).map(c => ({id:c.id, name:c.name, n:c.localId, img:safeImg(c.image)}))}));
+  count:d.cardCount, cards:(d.cards || []).map(c => ({id:c.id, name:c.name, n:c.localId, img:imgFor(c.id, c.image)}))}));
 const getSeries = () => api("/series", d => d);
 const getSerie = id => api("/series/" + encodeURIComponent(id), d => ({id:d.id, name:d.name, date:d.releaseDate || "",
   sets:(d.sets || []).map(s => ({id:s.id, name:s.name, logo:safeImg(s.logo), total:s.cardCount?.total, official:s.cardCount?.official}))}));
 const search = (q, page) => api(`/cards?name=like:${encodeURIComponent(q)}&pagination:page=${page}&pagination:itemsPerPage=60`, d =>
-  d.map(c => ({id:c.id, name:c.name, n:c.localId, img:safeImg(c.image)})));
+  d.map(c => ({id:c.id, name:c.name, n:c.localId, img:imgFor(c.id, c.image)})));
 
 /* ================= precios ================= */
 function basePrice(c){ if (!c?.cm) return null; return c.cm[CFG.precioBase] ?? c.cm.trend ?? c.cm.low ?? c.cm.avg30 ?? null; }
@@ -361,7 +395,7 @@ function cleanCart(c){
   for (const k of ["want", "offer"]) for (const [id, x] of Object.entries(c?.[k] || {})) {
     if (!ID_RE.test(id) || !x || typeof x !== "object") continue;
     const q = Math.floor(num(x.q, 1, 999, 0)); if (!q) continue;
-    out[k][id] = {q, name:str(x.name, 80), n:str(x.n, 12), img:safeImg(x.img), set:str(x.set, 80)};
+    out[k][id] = {q, name:str(x.name, 80), n:str(x.n, 12), img:imgFor(id, x.img), set:str(x.set, 80)};
   }
   return out;
 }
