@@ -1,4 +1,4 @@
-import { SITE, FIREBASE_CONFIG, ADMIN_UIDS } from "./config.js?v=321398";
+import { SITE, FIREBASE_CONFIG, ADMIN_UIDS } from "./config.js?v=321800";
 
 /* =====================================================================
    CardPrix · mercado de cartas Pokémon entre particulares de Jaén
@@ -378,7 +378,7 @@ async function viewSeller(uid, token){
     <div class="profile">${avatar(u.avatar, "xl")}<div>
       <h2>${esc(u.nick)}</h2><p class="muted">${esc(u.localidad)} · en ${esc(SITE.nombre)} desde ${u.createdAt?.toDate ? u.createdAt.toDate().toLocaleDateString("es-ES", {month:"long", year:"numeric"}) : ""}</p>
       <p>${stars(avg, u.ratingCount)}</p>${u.bio ? `<p class="bio">${esc(u.bio)}</p>` : ""}
-      <div class="acts">${mine ? `<a class="btn ghost sm" href="#/perfil">Editar perfil</a><a class="btn ghost sm" href="#/mis-anuncios">Gestionar anuncios</a>` : user ? `<button class="btn ghost sm" type="button" id="repUser">Denunciar perfil</button>` : ""}</div>
+      <div class="acts">${mine ? `<button class="btn y sm" type="button" data-lote-go>Añadir cartas en lote</button><a class="btn ghost sm" href="#/perfil">Editar perfil</a><a class="btn ghost sm" href="#/mis-anuncios">Gestionar anuncios</a>` : user ? `<button class="btn ghost sm" type="button" id="repUser">Denunciar perfil</button>` : ""}</div>
     </div></div>
     <h3 class="sec">Anuncios (${L.length})</h3>
     <div class="grid">${L.map(listingTile).join("") || `<p class="muted">No tiene anuncios ahora mismo.</p>`}</div>
@@ -497,10 +497,11 @@ async function openSell(cardId, editId){
 }
 function confirmBox(t){ return window.confirm(t); }
 
+document.addEventListener("click", e => { if (!e.target.closest("[data-lote-go]")) return; if (needLogin()) return; ls.set("lote", true); location.hash = "#/explorar"; });
 /* ======================= MIS ANUNCIOS ======================= */
 async function viewMine(token){
   if (needLogin()) { view.innerHTML = `<section class="wrap"><div class="empty"><b>Entra para ver tus anuncios</b></div></section>`; return; }
-  view.innerHTML = `<section class="wrap"><div class="head"><div><h2>Mis anuncios</h2><p>Toca uno para editarlo, cambiar el precio o borrarlo.</p></div><a class="btn red" href="#/explorar">+ Publicar otra carta</a></div><div class="grid" id="mine"><p class="loading">Cargando…</p></div></section>`;
+  view.innerHTML = `<section class="wrap"><div class="head"><div><h2>Mis anuncios</h2><p>Toca uno para editarlo, cambiar el precio o borrarlo.</p></div><div class="acts"><button class="btn y" type="button" data-lote-go>Añadir cartas en lote</button><a class="btn red" href="#/explorar">+ Publicar otra carta</a></div></div><div class="grid" id="mine"><p class="loading">Cargando…</p></div></section>`;
   const L = await listingsWhere("uid", user.uid).catch(() => []); if (token !== routeToken) return;
   $("#mine").innerHTML = L.length ? L.map(listingTile).join("") : `<div class="empty"><b>Aún no tienes anuncios</b>Busca tu carta arriba o entra en <a href="#/explorar">Explorar</a> y pulsa «Vender / cambiar la mía».</div>`;
 }
@@ -509,7 +510,9 @@ async function viewMine(token){
 async function listingCounts(){ const L = fb ? await loadListings().catch(() => []) : []; const m = {}; for (const l of L) m[l.cardId] = (m[l.cardId] || 0) + 1; return m; }
 async function viewCollections(token){
   view.innerHTML = `<section class="wrap"><div class="head"><div><h2>Explorar colecciones</h2><p>Todas las colecciones con precios de Cardmarket. Entra en una para publicar tus cartas o ver quién las tiene.</p></div></div>
+    ${ls.get("lote", false) && user ? `<div class="batchbar"><p><b>Modo lote activado.</b> Elige una colección y toca las cartas que tienes para añadirlas de golpe.</p><button class="btn ghost sm" type="button" id="loteOff">Desactivar</button></div>` : ""}
     <div class="filters"><input id="cq" type="search" placeholder="Buscar colección (151, Evolving Skies, Base…)" aria-label="Buscar colección"></div><div id="series"><p class="loading">Cargando colecciones…</p></div></section>`;
+  $("#loteOff")?.addEventListener("click", e => { ls.set("lote", false); e.target.closest(".batchbar").remove(); });
   let series;
   try { series = await Promise.all((await getSeries()).filter(s => s.id !== "tcgp").map(s => getSerie(s.id).catch(() => null))); }
   catch(e) { if (token === routeToken) $("#series").innerHTML = `<div class="empty"><b>No se pudieron cargar</b>Revisa tu conexión.</div>`; return; }
@@ -535,15 +538,83 @@ async function viewSet(id, token){
   const counts = await listingCounts(); if (token !== routeToken) return;
   const have = s.cards.filter(c => counts[c.id]).length;
   view.innerHTML = `<section class="wrap"><p class="crumbs"><a href="#/explorar">Colecciones</a> › ${esc(s.serie?.name || "")}</p>
-    <div class="sethead">${s.logo ? `<img src="${esc(s.logo)}.webp" alt="" data-fallback>` : ""}<div><h2>${esc(s.name)}</h2><p class="muted">${s.cards.length} cartas${s.date ? " · " + new Date(s.date + "T12:00").toLocaleDateString("es-ES", {year:"numeric", month:"long"}) : ""}${have ? ` · <b class="have">${have} en el mercado</b>` : ""}</p></div></div>
+    <div class="sethead">${s.logo ? `<img src="${esc(s.logo)}.webp" alt="" data-fallback>` : ""}<div><h2>${esc(s.name)}</h2><p class="muted">${s.cards.length} cartas${s.date ? " · " + new Date(s.date + "T12:00").toLocaleDateString("es-ES", {year:"numeric", month:"long"}) : ""}${have ? ` · <b class="have">${have} en el mercado</b>` : ""}</p></div>
+      <button class="btn y batch-btn" type="button" id="batchBtn">Añadir cartas en lote</button></div>
+    <div class="batchbar" id="batchBar" hidden><p><b>Modo lote activado.</b> Toca una carta para añadir una copia a tus anuncios; tócala otra vez para añadir más. Con <b>−</b> quitas una. Se guardan al momento con el precio de mercado (Cardmarket) y luego puedes editarlas en <a href="#/mis-anuncios">Mis anuncios</a>.</p><span id="batchStatus" class="muted small"></span><button class="btn red sm" type="button" id="batchOff">Terminar</button></div>
     <div class="filters"><input id="sq" type="search" placeholder="Filtrar por nombre o número" aria-label="Filtrar cartas"><label class="chk"><input type="checkbox" id="sav"> Solo con anuncios</label></div>
     <div class="grid" id="sgrid"></div><div class="empty" id="sempty" hidden><b>Ninguna carta coincide</b></div></section>`;
+  let batch = false, mine = {};          // cardId -> mi anuncio
+  const pending = {}, timers = {}, saving = new Set();
+  const myQty = cid => Math.max(0, (mine[cid]?.qty || 0) + (pending[cid] || 0));
+  const batchTile = c => `<article class="tile btile${myQty(c.id) ? " got" : ""}" data-bt="${esc(c.id)}">
+    <button class="art" type="button" data-lote="${esc(c.id)}" aria-label="Añadir una ${esc(c.name)}">${art(c, "low")}<span class="bcount">${myQty(c.id) || ""}</span></button>
+    <div class="t-name" title="${esc(c.name)}">${esc(c.name)}</div>
+    <div class="t-sub">#${esc(c.n)}</div>
+    <div class="t-row"><span class="price load" data-price="${esc(c.id)}"></span>
+      <span class="qty"><button type="button" data-lmin="${esc(c.id)}" aria-label="Quitar una"${myQty(c.id) ? "" : " disabled"}>−</button><button type="button" data-lote="${esc(c.id)}" aria-label="Añadir una">+</button></span></div>
+  </article>`;
+  const refreshTile = cid => {
+    const t = $(`#sgrid [data-bt="${CSS.escape(cid)}"]`); if (!t) return;
+    const n = myQty(cid); t.classList.toggle("got", n > 0);
+    t.querySelector(".bcount").textContent = n || ""; t.querySelector("[data-lmin]").disabled = !n;
+  };
+  const status = () => {
+    const busy = Object.values(pending).some(v => v) || saving.size;
+    const total = [...new Set([...Object.keys(mine), ...Object.keys(pending)])].reduce((a, k) => a + myQty(k), 0);
+    $("#batchStatus").textContent = busy ? "Guardando…" : `Tienes ${total} carta${total === 1 ? "" : "s"} de esta colección en venta · todo guardado`;
+  };
+  async function flush(cid){
+    if (saving.has(cid)) { timers[cid] = setTimeout(() => flush(cid), 400); return; }
+    const delta = pending[cid] || 0; if (!delta) return;
+    saving.add(cid); pending[cid] = 0; status();
+    try {
+      const l = mine[cid], qty = Math.min(99, (l?.qty || 0) + delta);
+      if (l && qty <= 0) { await F().deleteDoc(ref("listings", l.id)); delete mine[cid]; }
+      else if (l) { await F().updateDoc(ref("listings", l.id), {...pickListing(l), qty, localidad:profile.localidad, nick:profile.nick, avatar:profile.avatar, updatedAt:F().serverTimestamp()}); l.qty = qty; }
+      else if (qty > 0) {
+        const c = await getCard(cid), p = refPrice(c);
+        const d = {uid:user.uid, cardId:c.id, name:str(c.name, 80), num:str(String(c.n), 12), setId:str(c.set?.id || s.id, 40), setName:str(c.set?.name || s.name, 80),
+          img:safeImg(c.img) && c.img.length <= 200 ? c.img : "", rar:str(c.rar, 40), qty, price:p == null ? null : Math.round(p * 100) / 100, mode:"ambos",
+          lang:"Español", cond:"Near Mint", note:"", localidad:profile.localidad, nick:profile.nick, avatar:profile.avatar, updatedAt:F().serverTimestamp(), createdAt:F().serverTimestamp()};
+        const r = await F().addDoc(col("listings"), d);
+        mine[cid] = cleanListing(r.id, d) || {...d, id:r.id};
+      }
+      LISTINGS = null;
+    } catch(e) { pending[cid] = (pending[cid] || 0) + delta; toast("No se pudo guardar. Reintentando…"); timers[cid] = setTimeout(() => flush(cid), 2500); }
+    saving.delete(cid); refreshTile(cid); status();
+  }
+  const bump = (cid, d) => {
+    if (d < 0 && !myQty(cid)) return;
+    if (d > 0 && myQty(cid) >= 99) return toast("Máximo 99 copias");
+    pending[cid] = (pending[cid] || 0) + d; refreshTile(cid); status();
+    clearTimeout(timers[cid]); timers[cid] = setTimeout(() => flush(cid), 700);
+  };
   const draw = () => {
     const q = $("#sq").value.trim().toLowerCase(), av = $("#sav").checked;
-    const l = s.cards.filter(c => (!av || counts[c.id]) && (!q || c.name.toLowerCase().includes(q) || String(c.n).toLowerCase() === q));
-    $("#sgrid").innerHTML = l.map(c => cardTile({...c, setName:s.name}, counts[c.id])).join(""); $("#sempty").hidden = l.length > 0; watchPrices($("#sgrid"));
+    const l = s.cards.filter(c => (!av || counts[c.id] || (batch && myQty(c.id))) && (!q || c.name.toLowerCase().includes(q) || String(c.n).toLowerCase() === q));
+    $("#sgrid").innerHTML = l.map(c => batch ? batchTile(c) : cardTile({...c, setName:s.name}, counts[c.id])).join(""); $("#sempty").hidden = l.length > 0; watchPrices($("#sgrid"));
   };
-  $("#sq").addEventListener("input", debounce(draw, 120)); $("#sav").addEventListener("input", draw); draw();
+  const setBatch = async on => {
+    if (on && needLogin()) return;
+    if (on) {
+      $("#batchBtn").disabled = true;
+      const L = await listingsWhere("uid", user.uid).catch(() => []);
+      mine = {}; for (const l of L) if (l.setId === s.id || s.cards.some(c => c.id === l.cardId)) mine[l.cardId] ||= l;
+      $("#batchBtn").disabled = false;
+    } else { for (const k of Object.keys(timers)) { clearTimeout(timers[k]); flush(k); } }
+    batch = on; ls.set("lote", on);
+    $("#batchBar").hidden = !on; $("#batchBtn").hidden = on; $("#sgrid").classList.toggle("batch", on);
+    if (on) status(); draw();
+  };
+  $("#sgrid").addEventListener("click", e => {
+    if (!batch) return;
+    const a = e.target.closest("[data-lote]"), m = e.target.closest("[data-lmin]");
+    if (a) bump(a.dataset.lote, 1); else if (m) bump(m.dataset.lmin, -1);
+  });
+  $("#batchBtn").addEventListener("click", () => setBatch(true));
+  $("#batchOff").addEventListener("click", () => { setBatch(false); toast("Lote guardado. Puedes editar precios en Mis anuncios."); });
+  $("#sq").addEventListener("input", debounce(draw, 120)); $("#sav").addEventListener("input", draw);
+  if (ls.get("lote", false) && user && profile) setBatch(true); else draw();
 }
 async function viewSearch(q, token){
   $("#searchQ").value = q;
