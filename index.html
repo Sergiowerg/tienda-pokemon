@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://assets.tcgdex.net; connect-src 'self' https://api.tcgdex.net https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
+<meta name="referrer" content="no-referrer">
 <title>Tienda de cartas Pokémon</title>
 <meta name="description" content="Cartas Pokémon en venta e intercambio con precios de Cardmarket. Todas las colecciones.">
 <meta name="theme-color" content="#d8232a">
@@ -41,7 +43,7 @@
 <main id="view" tabindex="-1"><p class="loading">Cargando tienda…</p></main>
 
 <footer class="foot">
-  <p>Precios de referencia de <b>Cardmarket</b> vía la API pública de <a href="https://tcgdex.dev" rel="noopener" target="_blank">TCGdex</a>, consultados en directo. Imágenes © The Pokémon Company, Nintendo, Creatures y GAME FREAK. Tienda particular, no oficial.</p>
+  <p>Precios de referencia de <b>Cardmarket</b> vía la API pública de <a href="https://tcgdex.dev" rel="noopener noreferrer" target="_blank">TCGdex</a>, consultados en directo. Imágenes © The Pokémon Company, Nintendo, Creatures y GAME FREAK. Tienda particular, no oficial.</p>
   <p><a href="#/vendedor" class="quiet">Acceso vendedor</a></p>
 </footer>
 
