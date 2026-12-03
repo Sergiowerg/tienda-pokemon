@@ -175,7 +175,7 @@ async function loadListings(force){
   if (!fb) return [];
   if (LISTINGS && !force && Date.now() - listingsAt < 60000) return LISTINGS;
   const q = F().query(col("listings"), F().orderBy("createdAt", "desc"), F().limit(400));
-  const s = await F().getDocs(q);
+  const s = await F().getDocs(q).catch(() => new Promise(r => setTimeout(r, 1500)).then(() => F().getDocs(q)));
   LISTINGS = s.docs.map(d => cleanListing(d.id, d.data())).filter(Boolean); listingsAt = Date.now();
   return LISTINGS;
 }
