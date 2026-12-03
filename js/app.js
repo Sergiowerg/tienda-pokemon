@@ -1,4 +1,4 @@
-import { SITE, FIREBASE_CONFIG, ADMIN_UIDS } from "./config.js?v=321800";
+import { SITE, FIREBASE_CONFIG, ADMIN_UIDS } from "./config.js?v=322207";
 
 /* =====================================================================
    CardPrix · mercado de cartas Pokémon entre particulares de Jaén
@@ -196,23 +196,36 @@ const view = $("#view");
 function renderHeader(){
   const box = $("#account");
   if (!fb) { box.innerHTML = ""; return; }
-  if (!user) { box.innerHTML = `<button class="btn light" type="button" id="loginBtn">${googleIcon()} Entrar con Google</button>`; $("#loginBtn").onclick = login; return; }
+  if (!user) { box.innerHTML = `<button class="btn light" type="button" id="loginBtn">${googleIcon()} <span class="lg-full">Entrar con Google</span><span class="lg-short">Entrar</span></button>`; $("#loginBtn").onclick = login; syncTab(); return; }
   box.innerHTML = `<button class="me" type="button" id="meBtn" aria-haspopup="true" aria-expanded="false">${profile ? avatar(profile.avatar) : ""}<span>${esc(profile?.nick || "Mi cuenta")}</span><b class="dot" id="reqDot" hidden></b></button>
     <div class="menu" id="meMenu" hidden>
       ${profile ? `<a href="#/vendedor/${esc(user.uid)}">Mi perfil público</a><a href="#/mis-anuncios">Mis anuncios</a><a href="#/solicitudes">Solicitudes <b class="dot" id="reqDot2" hidden></b></a><a href="#/perfil">Editar perfil</a>` : `<a href="#/perfil">Crear mi perfil</a>`}
       ${isAdmin ? `<a href="#/admin">Moderación</a>` : ""}
       <button type="button" id="logoutBtn">Cerrar sesión</button></div>`;
+  syncTab();
   $("#meBtn").onclick = e => { const m = $("#meMenu"); m.hidden = !m.hidden; e.currentTarget.setAttribute("aria-expanded", String(!m.hidden)); };
   $("#logoutBtn").onclick = logout;
   checkPending();
 }
-document.addEventListener("click", e => { const m = $("#meMenu"); if (m && !m.hidden && !e.target.closest("#account")) m.hidden = true; });
+document.addEventListener("click", e => { const m = $("#meMenu"); if (m && !m.hidden && !e.target.closest("#account,#tbAcc")) m.hidden = true; });
+function syncTab(){
+  const t = $("#tbAccTxt"), av = $("#tbAcc .tbav");
+  if (user && profile) { t.textContent = "Yo"; av.innerHTML = avatar(profile.avatar); }
+  else { t.textContent = user ? "Perfil" : "Entrar"; av.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>`; }
+}
+$("#tbAcc").addEventListener("click", e => {
+  e.stopPropagation();
+  if (!fb) return toast("Las cuentas aún no están disponibles");
+  if (!user) return login();
+  const m = $("#meMenu"); if (m) m.hidden = !m.hidden;
+});
+$("#tbCart").addEventListener("click", () => openCart());
 const googleIcon = () => `<svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>`;
 async function checkPending(){
   if (!fb || !user || !profile) return;
   try {
     const s = await F().getDocs(F().query(col("requests"), F().where("to", "==", user.uid), F().where("status", "==", "pendiente"), F().limit(20)));
-    const n = s.size; ["#reqDot", "#reqDot2"].forEach(i => { const el = $(i); if (el) { el.hidden = !n; el.textContent = n || ""; } });
+    const n = s.size; ["#reqDot", "#reqDot2", "#tbDot"].forEach(i => { const el = $(i); if (el) { el.hidden = !n; el.textContent = n || ""; } });
   } catch(e) {}
 }
 
@@ -231,9 +244,9 @@ async function route(){
     "buscar": () => (setNav(""), viewSearch(arg, token)),
     "vendedores": () => (setNav("vendedores"), viewSellers(token)),
     "vendedor": () => (setNav(""), viewSeller(arg, token)),
-    "mis-anuncios": () => (setNav(""), viewMine(token)),
-    "solicitudes": () => (setNav(""), viewRequests(token)),
-    "perfil": () => (setNav(""), viewProfileEdit()),
+    "mis-anuncios": () => (setNav("cuenta"), viewMine(token)),
+    "solicitudes": () => (setNav("cuenta"), viewRequests(token)),
+    "perfil": () => (setNav("cuenta"), viewProfileEdit()),
     "privacidad": () => (setNav(""), viewLegal("privacidad")),
     "cookies": () => (setNav(""), viewLegal("cookies")),
     "aviso-legal": () => (setNav(""), viewLegal("aviso-legal")),
@@ -272,7 +285,7 @@ function cardTile(c, count){
     <div class="t-name" title="${esc(c.name)}">${esc(c.name)}</div>
     <div class="t-sub">${esc("#" + (c.n || ""))}${c.setName ? " · " + esc(c.setName) : ""}</div>
     <div class="t-row"><span class="price load" data-price="${esc(c.id)}"></span>${count ? `<span class="badge ok">${count} anuncio${count > 1 ? "s" : ""}</span>` : ""}</div>
-    <button class="btn sm ghost" type="button" data-sell="${esc(c.id)}">Vender / cambiar la mía</button>
+    <button class="btn sm ghost" type="button" data-sell="${esc(c.id)}">Publicar la mía</button>
   </article>`;
 }
 const priceObserver = new IntersectionObserver(entries => {
@@ -503,7 +516,7 @@ async function viewMine(token){
   if (needLogin()) { view.innerHTML = `<section class="wrap"><div class="empty"><b>Entra para ver tus anuncios</b></div></section>`; return; }
   view.innerHTML = `<section class="wrap"><div class="head"><div><h2>Mis anuncios</h2><p>Toca uno para editarlo, cambiar el precio o borrarlo.</p></div><div class="acts"><button class="btn y" type="button" data-lote-go>Añadir cartas en lote</button><a class="btn red" href="#/explorar">+ Publicar otra carta</a></div></div><div class="grid" id="mine"><p class="loading">Cargando…</p></div></section>`;
   const L = await listingsWhere("uid", user.uid).catch(() => []); if (token !== routeToken) return;
-  $("#mine").innerHTML = L.length ? L.map(listingTile).join("") : `<div class="empty"><b>Aún no tienes anuncios</b>Busca tu carta arriba o entra en <a href="#/explorar">Explorar</a> y pulsa «Vender / cambiar la mía».</div>`;
+  $("#mine").innerHTML = L.length ? L.map(listingTile).join("") : `<div class="empty"><b>Aún no tienes anuncios</b>Busca tu carta arriba o entra en <a href="#/explorar">Explorar</a> y pulsa «Publicar la mía».</div>`;
 }
 
 /* ======================= COLECCIONES / BÚSQUEDA ======================= */
@@ -654,7 +667,7 @@ function loadCart(){
 }
 const saveCart = () => { ls.set("cart2", cart); updateCartN(); };
 function cartReset(){ cart = {}; saveCart(); }
-function updateCartN(){ $("#cartN").textContent = Object.values(cart).reduce((s, g) => s + Object.values(g.items).reduce((a, b) => a + b, 0), 0); }
+function updateCartN(){ const n = Object.values(cart).reduce((s, g) => s + Object.values(g.items).reduce((a, b) => a + b, 0), 0); $("#cartN").textContent = n; const t = $("#tbCartN"); t.textContent = n; t.hidden = !n; }
 async function cartAdd(lid){
   if (needLogin()) return;
   const l = LISTINGS?.find(x => x.id === lid) || await F().getDoc(ref("listings", lid)).then(s => s.exists() ? cleanListing(s.id, s.data()) : null).catch(() => null);
