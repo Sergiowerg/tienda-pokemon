@@ -274,7 +274,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .avgrid button{border:2px solid transparent;background:var(--soft);border-radius:14px;padding:4px;cursor:pointer;aspect-ratio:1}
 .avgrid button.on{border-color:var(--red);background:var(--panel)}
 .avgrid img{width:100%;height:100%;object-fit:contain}
-.chk.top{align-items:flex-start;margin:12px 0}
+.chk.terms{display:block;white-space:normal;line-height:1.5;margin:14px 0;font-weight:500}
+.chk.terms input{vertical-align:-4px;margin:0 8px 0 0}
 details.danger{margin-top:22px;border-top:1px solid var(--line);padding-top:12px}
 details.danger summary{cursor:pointer;font-weight:700}
 .danger-b{color:#c1121f;border-color:#c1121f}

@@ -778,7 +778,7 @@ async function viewProfileEdit(){
     <label class="f">Sobre ti (opcional) <textarea id="pBio" rows="2" maxlength="280" placeholder="Colecciono Eevee, busco cartas de 151…">${esc(p.bio || "")}</textarea></label>
     <label class="f">WhatsApp (privado, opcional) <input id="pWa" inputmode="tel" maxlength="15" value="${esc(wa)}" placeholder="34600111222">
       <small class="muted">Nunca se publica. Solo se rellena en tus solicitudes para que tú decidas compartirlo con cada persona.</small></label>
-    ${profile ? "" : `<label class="chk top"><input type="checkbox" id="pTerms"> Tengo 14 años o más y acepto las <a href="#/normas" target="_blank">normas</a> y la <a href="#/privacidad" target="_blank">política de privacidad</a>.</label>`}
+    ${profile ? "" : `<label class="chk terms"><input type="checkbox" id="pTerms"> Tengo 14 años o más y acepto las <a href="#/normas" target="_blank">normas</a> y la <a href="#/privacidad" target="_blank">política de privacidad</a>.</label>`}
     <p class="err" id="pErr" hidden></p>
     <div class="acts"><button class="btn red" type="submit" id="pBtn">${profile ? "Guardar" : "Crear perfil"}</button></div>
     ${profile ? `<details class="danger"><summary>Privacidad y cuenta</summary>
