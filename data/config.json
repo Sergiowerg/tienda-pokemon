@@ -1,9 +1,9 @@
 {
- "nombre": "Mi tienda Pokémon",
- "whatsapp": "",
- "email": "",
+ "nombre": "CardPrix",
+ "whatsapp": "622926831",
+ "email": "sersanfue@gmail.com",
  "margen": 0.05,
- "precioBase": "low",
+ "precioBase": "trend",
  "precioMinimo": 0.1,
  "aviso": "",
  "repo": "Sergiowerg/tienda-pokemon"
