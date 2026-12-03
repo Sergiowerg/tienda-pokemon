@@ -1,0 +1,168 @@
+rules_version = '2';
+// Reglas de seguridad de CardPrix. Todo lo que no se permite aquí está prohibido.
+service cloud.firestore {
+  match /databases/{db}/documents {
+
+    // ---------- utilidades ----------
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function isAdmin() { return signedIn() && me() in ['__ADMIN_UID__']; }
+    function path(c, id) { return /databases/$(db)/documents/$(c)/$(id); }
+    function banned() { return exists(path('banned', me())); }
+    // usuario con sesión, perfil creado y sin bloquear
+    function active() { return signedIn() && !banned() && exists(path('users', me())); }
+    function str(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function cleanText(v, max) { return str(v, 0, max) && !v.matches('(?s).*[<>].*'); }
+    function img(v) { return v == '' || (str(v, 10, 200) && v.matches('^https://(assets\\.tcgdex\\.net|images\\.pokemontcg\\.io)/[A-Za-z0-9._/-]+$')); }
+    function nickOk(v) { return str(v, 3, 20) && v.matches('^[A-Za-z0-9_ñÑáéíóúÁÉÍÓÚüÜ-]+$'); }
+
+    // ---------- perfiles públicos ----------
+    function validProfile(d) {
+      return d.keys().hasOnly(['nick', 'nickLower', 'avatar', 'localidad', 'bio', 'createdAt', 'updatedAt', 'ratingSum', 'ratingCount', 'lastReview'])
+        && nickOk(d.nick) && d.nickLower == d.nick.lower()
+        && d.avatar is int && d.avatar >= 1 && d.avatar <= 1025
+        && cleanText(d.localidad, 40) && d.localidad.size() >= 2 && cleanText(d.bio, 280)
+        && d.ratingSum is int && d.ratingCount is int
+        && d.updatedAt == request.time;
+    }
+    function ownsNick(d, uid) {
+      return getAfter(path('nicks', d.nickLower)).data.uid == uid;
+    }
+    // una reseña nueva actualiza la media del vendedor en la misma operación
+    function ratingUpdate(uid) {
+      let n = request.resource.data;
+      let rid = n.lastReview;
+      let rv = getAfter(path('reviews', rid)).data;
+      return active() && me() != uid && rid is string
+        && n.diff(resource.data).affectedKeys().hasOnly(['ratingSum', 'ratingCount', 'lastReview'])
+        && !exists(path('reviews', rid))
+        && rv.author == me() && rv.target == uid
+        && n.ratingCount == resource.data.ratingCount + 1
+        && n.ratingSum == resource.data.ratingSum + rv.stars;
+    }
+    match /users/{uid} {
+      allow read: if true;
+      allow create: if signedIn() && me() == uid && !banned()
+        && validProfile(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.ratingSum == 0 && request.resource.data.ratingCount == 0
+        && ownsNick(request.resource.data, uid);
+      allow update: if (signedIn() && me() == uid && !banned()
+          && validProfile(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nick', 'nickLower', 'avatar', 'localidad', 'bio', 'updatedAt'])
+          && ownsNick(request.resource.data, uid))
+        || ratingUpdate(uid);
+      allow delete: if signedIn() && (me() == uid || isAdmin());
+    }
+
+    // apodos únicos
+    match /nicks/{nick} {
+      allow read: if true;
+      allow create: if signedIn() && !banned() && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == me() && nickOk(nick) && nick == nick.lower();
+      allow delete: if signedIn() && (resource.data.uid == me() || isAdmin());
+      allow update: if false;
+    }
+
+    // datos de contacto privados: solo el dueño
+    match /contacts/{uid} {
+      allow read, delete: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid
+        && request.resource.data.keys().hasOnly(['whatsapp'])
+        && request.resource.data.whatsapp is string && request.resource.data.whatsapp.matches('^[0-9]{0,15}$');
+    }
+
+    // ---------- anuncios ----------
+    function validListing(d) {
+      return d.keys().hasOnly(['uid', 'cardId', 'name', 'num', 'setId', 'setName', 'img', 'rar', 'qty', 'price', 'mode', 'lang', 'cond', 'note', 'localidad', 'nick', 'avatar', 'createdAt', 'updatedAt'])
+        && d.uid == me()
+        && str(d.cardId, 1, 40) && d.cardId.matches('^[A-Za-z0-9._-]+$')
+        && cleanText(d.name, 80) && d.name.size() > 0 && cleanText(d.num, 12) && cleanText(d.setId, 40) && cleanText(d.setName, 80)
+        && img(d.img) && cleanText(d.rar, 40)
+        && d.qty is int && d.qty >= 1 && d.qty <= 99
+        && (d.price == null || (d.price is number && d.price >= 0 && d.price <= 100000))
+        && d.mode in ['venta', 'cambio', 'ambos']
+        && cleanText(d.lang, 20) && cleanText(d.cond, 20) && cleanText(d.note, 200)
+        && cleanText(d.localidad, 40) && nickOk(d.nick) && d.avatar is int
+        && d.updatedAt == request.time;
+    }
+    match /listings/{id} {
+      allow read: if true;
+      allow create: if active() && validListing(request.resource.data) && request.resource.data.createdAt == request.time;
+      allow update: if active() && resource.data.uid == me() && validListing(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt && request.resource.data.cardId == resource.data.cardId;
+      allow delete: if signedIn() && (resource.data.uid == me() || isAdmin());
+    }
+
+    // ---------- solicitudes de compra / intercambio ----------
+    function validReq(d) {
+      return d.keys().hasOnly(['from', 'to', 'fromNick', 'toNick', 'fromAvatar', 'toAvatar', 'items', 'offer', 'offerText', 'money', 'kind', 'message', 'fromContact', 'toContact', 'status', 'createdAt', 'updatedAt'])
+        && d.items is list && d.items.size() >= 1 && d.items.size() <= 20
+        && d.offer is list && d.offer.size() <= 20
+        && cleanText(d.offerText, 300) && d.money is number && d.money >= 0 && d.money <= 100000
+        && d.kind in ['compra', 'cambio', 'mixto'] && cleanText(d.message, 500)
+        && str(d.fromContact, 0, 15) && d.fromContact.matches('^[0-9]*$')
+        && str(d.toContact, 0, 15) && d.toContact.matches('^[0-9]*$')
+        && nickOk(d.fromNick) && nickOk(d.toNick) && d.fromAvatar is int && d.toAvatar is int
+        && d.status in ['pendiente', 'aceptada', 'rechazada', 'cancelada', 'completada']
+        && d.updatedAt == request.time;
+    }
+    match /requests/{id} {
+      allow read: if signedIn() && (resource.data.from == me() || resource.data.to == me() || isAdmin());
+      allow create: if active() && validReq(request.resource.data)
+        && request.resource.data.from == me() && request.resource.data.to != me()
+        && exists(path('users', request.resource.data.to))
+        && request.resource.data.status == 'pendiente' && request.resource.data.toContact == ''
+        && request.resource.data.createdAt == request.time;
+      allow update: if active() && validReq(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'toContact', 'updatedAt'])
+        && (
+          // el vendedor acepta (puede compartir su WhatsApp) o rechaza
+          (resource.data.to == me() && resource.data.status == 'pendiente' && request.resource.data.status in ['aceptada', 'rechazada'])
+          // quien la envió puede cancelarla mientras está pendiente
+          || (resource.data.from == me() && resource.data.status == 'pendiente' && request.resource.data.status == 'cancelada'
+              && request.resource.data.toContact == resource.data.toContact)
+          // cualquiera de los dos marca el trato como hecho o lo cancela
+          || ((resource.data.to == me() || resource.data.from == me()) && resource.data.status == 'aceptada'
+              && request.resource.data.status in ['completada', 'cancelada'] && request.resource.data.toContact == resource.data.toContact)
+        );
+      allow delete: if isAdmin();
+    }
+
+    // ---------- reseñas (solo tras un trato completado, una por persona y trato) ----------
+    function reviewOk(rid, d) {
+      let r = get(path('requests', d.requestId)).data;
+      return r.status == 'completada'
+        && ((r.from == me() && d.target == r.to) || (r.to == me() && d.target == r.from))
+        && rid == d.requestId + '_' + me()
+        && getAfter(path('users', d.target)).data.lastReview == rid;
+    }
+    match /reviews/{rid} {
+      allow read: if true;
+      allow create: if active()
+        && request.resource.data.keys().hasOnly(['author', 'target', 'requestId', 'stars', 'text', 'authorNick', 'authorAvatar', 'createdAt'])
+        && request.resource.data.author == me()
+        && str(request.resource.data.requestId, 1, 40)
+        && request.resource.data.stars is int && request.resource.data.stars >= 1 && request.resource.data.stars <= 5
+        && cleanText(request.resource.data.text, 500) && nickOk(request.resource.data.authorNick) && request.resource.data.authorAvatar is int
+        && request.resource.data.createdAt == request.time
+        && reviewOk(rid, request.resource.data);
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // ---------- denuncias y moderación ----------
+    match /reports/{id} {
+      allow create: if active()
+        && request.resource.data.keys().hasOnly(['by', 'kind', 'targetId', 'reason', 'createdAt'])
+        && request.resource.data.by == me() && request.resource.data.kind in ['listing', 'user', 'review']
+        && str(request.resource.data.targetId, 1, 80) && cleanText(request.resource.data.reason, 300) && request.resource.data.reason.size() >= 3
+        && request.resource.data.createdAt == request.time;
+      allow read, delete: if isAdmin();
+    }
+    match /banned/{uid} {
+      allow read: if signedIn() && (me() == uid || isAdmin());
+      allow write: if isAdmin();
+    }
+  }
+}

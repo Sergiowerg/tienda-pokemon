@@ -3,103 +3,55 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://assets.tcgdex.net; connect-src 'self' https://api.tcgdex.net https://api.github.com; base-uri 'none'; form-action 'none'; object-src 'none'; upgrade-insecure-requests">
-<meta name="referrer" content="no-referrer">
-<title>Tienda de cartas Pokémon</title>
-<meta name="description" content="Cartas Pokémon en venta e intercambio con precios de Cardmarket. Todas las colecciones.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://assets.tcgdex.net https://images.pokemontcg.io https://raw.githubusercontent.com https://lh3.googleusercontent.com; connect-src 'self' https://api.tcgdex.net https://pokeapi.co https://*.googleapis.com https://apis.google.com https://www.gstatic.com; frame-src https://*.firebaseapp.com https://accounts.google.com https://apis.google.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'; upgrade-insecure-requests">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>CardPrix · Mercado de cartas Pokémon en Jaén</title>
+<meta name="description" content="Compra, vende e intercambia cartas Pokémon con coleccionistas de la provincia de Jaén. Precios de referencia de Cardmarket y reseñas de cada vendedor.">
 <meta name="theme-color" content="#d8232a">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23fff' stroke='%2317171c' stroke-width='2'/%3E%3Cpath d='M1 16a15 15 0 0 1 30 0z' fill='%23d8232a' stroke='%2317171c' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='5' fill='%23fff' stroke='%2317171c' stroke-width='2.5'/%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://api.tcgdex.net">
 <link rel="preconnect" href="https://assets.tcgdex.net">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=309189">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css?v=MKT1">
 </head>
 <body>
+<a class="skip" href="#view">Saltar al contenido</a>
 <header class="top">
   <div class="top-in">
     <a class="brand" href="#/">
       <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="#fff" stroke="currentColor" stroke-width="2"/><path d="M1.5 16a14.5 14.5 0 0 1 29 0z" fill="#ffd400" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="16" r="4.6" fill="#fff" stroke="currentColor" stroke-width="2.4"/></svg>
-      <span id="brandName">Mi tienda Pokémon</span>
+      <span>CardPrix <small>Jaén</small></span>
     </a>
     <nav class="nav" aria-label="Principal">
-      <a href="#/" data-nav="venta">En venta</a>
-      <a href="#/colecciones" data-nav="colecciones">Colecciones</a>
+      <a href="#/" data-nav="mercado">Mercado</a>
+      <a href="#/explorar" data-nav="explorar">Explorar y publicar</a>
+      <a href="#/vendedores" data-nav="vendedores">Vendedores</a>
     </nav>
     <form class="search" id="searchForm" role="search">
-      <input id="searchQ" type="search" placeholder="Busca cualquier carta: Charizard, Pikachu ex…" aria-label="Buscar cartas en todas las colecciones" autocomplete="off">
+      <input id="searchQ" type="search" placeholder="Busca una carta: Charizard, Pikachu…" aria-label="Buscar cartas" autocomplete="off">
       <button type="submit" aria-label="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
     </form>
-    <button class="cart-btn" id="cartBtn" type="button">Mi solicitud <b id="cartN">0</b></button>
-  </div>
-  <div class="seller-bar" id="sellerBar" hidden>
-    <span>Modo vendedor · <b id="pendingTxt">sin cambios</b></span>
-    <a href="#/vendedor">Panel</a>
-    <button type="button" id="sellerExit">Salir</button>
+    <button class="cart-btn" id="cartBtn" type="button" aria-label="Mis solicitudes en curso">Solicitud <b id="cartN">0</b></button>
+    <div class="account" id="account"></div>
   </div>
 </header>
 
-<main id="view" tabindex="-1"><p class="loading">Cargando tienda…</p></main>
+<main id="view" tabindex="-1"><p class="loading">Cargando…</p></main>
 
 <footer class="foot">
-  <p>Precios de referencia de <b>Cardmarket</b> vía la API pública de <a href="https://tcgdex.dev" rel="noopener noreferrer" target="_blank">TCGdex</a>, consultados en directo. Imágenes © The Pokémon Company, Nintendo, Creatures y GAME FREAK. Tienda particular, no oficial.</p>
-  <p><a href="#/vendedor" class="quiet">Acceso vendedor</a></p>
+  <p><b>CardPrix</b> pone en contacto a coleccionistas de la provincia de Jaén. No cobramos comisiones ni intervenimos en los pagos: quedad en persona y en sitios públicos.</p>
+  <p>Precios de referencia de Cardmarket vía <a href="https://tcgdex.dev" rel="noopener noreferrer" target="_blank">TCGdex</a>. Imágenes © The Pokémon Company, Nintendo, Creatures y GAME FREAK. Web no oficial.</p>
+  <p class="links"><a href="#/normas">Normas</a><a href="#/privacidad">Privacidad</a><a href="#/cookies">Cookies</a><a href="#/aviso-legal">Aviso legal</a></p>
 </footer>
 
-<div class="modal" id="cardModal" hidden>
-  <div class="sheet card-sheet" role="dialog" aria-modal="true" aria-labelledby="cmTitle">
+<div class="modal" id="sheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Detalle">
     <button class="x" type="button" data-close aria-label="Cerrar">×</button>
-    <div id="cmBody"></div>
-  </div>
-</div>
-
-<div class="modal" id="cartModal" hidden>
-  <div class="sheet cart-sheet" role="dialog" aria-modal="true" aria-labelledby="ctTitle">
-    <button class="x" type="button" data-close aria-label="Cerrar">×</button>
-    <h2 id="ctTitle">Mi solicitud</h2>
-    <form id="cartForm" novalidate>
-      <fieldset class="seg">
-        <legend>¿Qué propones?</legend>
-        <label><input type="radio" name="kind" value="compra" checked> Comprar</label>
-        <label><input type="radio" name="kind" value="cambio"> Intercambiar</label>
-        <label><input type="radio" name="kind" value="mixto"> Cartas + dinero</label>
-      </fieldset>
-      <h3>Cartas que quiero</h3>
-      <ul class="lines" id="wantList"></ul>
-      <p class="sum">Total a precio de tienda <b id="wantTot">0,00 €</b></p>
-
-      <section id="offerBox" hidden>
-        <h3>Lo que ofrezco a cambio</h3>
-        <ul class="lines" id="offerList"></ul>
-        <p class="sum" id="offerSum" hidden>Valor orientativo <b id="offerTot"></b></p>
-        <div class="picker">
-          <input type="search" id="pickQ" placeholder="Busca tu carta en cualquier colección" aria-label="Buscar carta que ofreces" autocomplete="off">
-          <div class="pick-grid" id="pickGrid"><p class="muted small">Escribe al menos 3 letras.</p></div>
-        </div>
-        <label class="f">Otras cosas que ofrezco <textarea id="otherOffer" rows="2" placeholder="Producto sellado, cartas gradeadas…"></textarea></label>
-        <label class="f" id="moneyRow">Dinero que añado (€) <input type="number" id="money" min="0" step="0.5" inputmode="decimal"></label>
-      </section>
-
-      <h3>Tus datos</h3>
-      <div class="two">
-        <label class="f">Nombre <input id="buyer" autocomplete="name"></label>
-        <label class="f">Teléfono, email o usuario <input id="contact"></label>
-      </div>
-      <label class="f">Mensaje <textarea id="note" rows="2" placeholder="Opcional"></textarea></label>
-      <p class="err" id="err" hidden></p>
-      <div class="send">
-        <a class="btn wa" id="sendWa" href="#" target="_blank" rel="noopener">Enviar por WhatsApp</a>
-        <a class="btn red" id="sendMail" href="#">Enviar por email</a>
-        <button class="btn ghost" id="copyBtn" type="button">Copiar mensaje</button>
-      </div>
-      <p class="muted small" id="sendHint"></p>
-      <button type="button" class="linkbtn" id="clearBtn">Vaciar solicitud</button>
-    </form>
+    <div id="sheetBody"></div>
   </div>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="app.js?v=309189"></script>
+<script type="module" src="js/app.js?v=MKT1"></script>
 </body>
 </html>
