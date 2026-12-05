@@ -1,4 +1,4 @@
-import { SITE, FIREBASE_CONFIG, ADMIN_UIDS } from "./config.js?v=322207";
+import { SITE, FIREBASE_CONFIG, ADMIN_UIDS } from "./config.js?v=477837";
 
 /* =====================================================================
    CardPrix · mercado de cartas Pokémon entre particulares de Jaén
@@ -199,7 +199,7 @@ function renderHeader(){
   if (!user) { box.innerHTML = `<button class="btn light" type="button" id="loginBtn">${googleIcon()} <span class="lg-full">Entrar con Google</span><span class="lg-short">Entrar</span></button>`; $("#loginBtn").onclick = login; syncTab(); return; }
   box.innerHTML = `<button class="me" type="button" id="meBtn" aria-haspopup="true" aria-expanded="false">${profile ? avatar(profile.avatar) : ""}<span>${esc(profile?.nick || "Mi cuenta")}</span><b class="dot" id="reqDot" hidden></b></button>
     <div class="menu" id="meMenu" hidden>
-      ${profile ? `<a href="#/vendedor/${esc(user.uid)}">Mi perfil público</a><a href="#/mis-anuncios">Mis anuncios</a><a href="#/solicitudes">Solicitudes <b class="dot" id="reqDot2" hidden></b></a><a href="#/perfil">Editar perfil</a>` : `<a href="#/perfil">Crear mi perfil</a>`}
+      ${profile ? `<a href="#/vendedor/${esc(user.uid)}">Mi perfil público</a><a href="#/mis-anuncios">Mis anuncios</a><a href="#/listas">Listas de deseos</a><a href="#/solicitudes">Solicitudes <b class="dot" id="reqDot2" hidden></b></a><a href="#/perfil">Editar perfil</a>` : `<a href="#/perfil">Crear mi perfil</a>`}
       ${isAdmin ? `<a href="#/admin">Moderación</a>` : ""}
       <button type="button" id="logoutBtn">Cerrar sesión</button></div>`;
   syncTab();
@@ -252,6 +252,8 @@ async function route(){
     "aviso-legal": () => (setNav(""), viewLegal("aviso-legal")),
     "normas": () => (setNav(""), viewLegal("normas")),
     "admin": () => (setNav(""), viewAdmin(token)),
+    "listas": () => (setNav("cuenta"), viewWishlists(token)),
+    "lista": () => (setNav(""), viewWishlist(arg, token)),
   };
   (R[k] || R[""])();
   if (k === "carta" && ID_RE.test(arg)) openCard(arg);
@@ -395,10 +397,12 @@ async function viewSeller(uid, token){
     </div></div>
     <h3 class="sec">Anuncios (${L.length})</h3>
     <div class="grid">${L.map(listingTile).join("") || `<p class="muted">No tiene anuncios ahora mismo.</p>`}</div>
+    <div id="uWish"></div>
     <h3 class="sec">Reseñas (${R.length})</h3>
     <div class="reviews">${R.map(r => `<div class="review">${avatar(r.authorAvatar)}<div><b>${esc(str(r.authorNick, 20))}</b> <span class="stars">${"★".repeat(num(r.stars, 1, 5, 1))}${"☆".repeat(5 - num(r.stars, 1, 5, 1))}</span> <span class="muted small">${esc(ago(r.createdAt))}</span><p>${esc(str(r.text, 500))}</p></div></div>`).join("") || `<p class="muted">Todavía no tiene reseñas. Las reseñas solo se pueden dejar después de completar un trato.</p>`}</div>
   </section>`;
   $("#repUser")?.addEventListener("click", () => report("user", uid));
+  myWishlists(uid).then(W => { if (token !== routeToken || !W.length) return; $("#uWish").innerHTML = `<h3 class="sec">Listas de deseos (${W.length})</h3><div class="wlists">${W.map(wishCard).join("")}</div>`; });
 }
 
 /* ======================= DETALLE DE ANUNCIO Y DE CARTA ======================= */
@@ -445,7 +449,7 @@ async function openCard(id){
       ${rows.length ? `<div class="pbox"><table class="ptable"><tbody>${rows.map(r => `<tr><td>Cardmarket · ${r[0]}</td><td>${eur(r[1])}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Cardmarket aún no tiene precio para esta carta.</p>`}
       <h3 class="sec sm">En el mercado (${L.length})</h3>
       <ul class="offers">${L.map(l => `<li><button type="button" data-listing="${esc(l.id)}">${avatar(l.avatar)}<span><b>${esc(l.nick)}</b><small>${esc(l.localidad)} · ${esc(l.cond)} · ${esc(l.lang)}</small></span><b class="p">${l.mode === "cambio" ? "Cambio" : eur(l.price)}</b></button></li>`).join("") || `<li class="muted">Nadie la ofrece ahora mismo.</li>`}</ul>
-      <div class="acts"><button class="btn red" type="button" data-sell="${esc(c.id)}">Vender o cambiar la mía</button></div>
+      <div class="acts"><button class="btn red" type="button" data-sell="${esc(c.id)}">Vender o cambiar la mía</button><button class="btn ghost" type="button" data-wish="${esc(c.id)}">♥ Añadir a una lista de deseos</button></div>
       <p class="small"><a href="https://www.cardmarket.com/es/Pokemon/Products/Search?searchString=${encodeURIComponent(c.name)}" target="_blank" rel="noopener noreferrer">Ver en Cardmarket ↗</a></p>
     </div></div>`;
 }
@@ -812,7 +816,7 @@ function reqCard(r, tab, myReviews){
   if (st === "completada") acts = myReviews.has(r.id + "_" + user.uid) ? `<p class="muted small">Ya dejaste tu reseña. ¡Gracias!</p>` : `<div class="acts"><button class="btn y" type="button" data-act="review|${id}">Valorar a ${esc(other.nick)}</button></div>`;
   return `<article class="req st-${st}">
     <header><a class="seller" href="#/vendedor/${esc(other.uid)}">${avatar(other.av)}<span>${tab === "in" ? "De" : "Para"} ${esc(other.nick)}</span></a><span class="badge st">${ST[st]}</span><span class="muted small">${esc(ago(r.updatedAt || r.createdAt))}</span></header>
-    <p class="kind">${{compra:"Compra", cambio:"Intercambio", mixto:"Cartas + dinero"}[r.kind] || ""} · total anuncios ${eur(tot)}</p>
+    <p class="kind">${{compra:"Compra", cambio:"Intercambio", mixto:"Cartas + dinero"}[r.kind] || ""}${tot ? " · total anuncios " + eur(tot) : ""}</p>
     <div class="cols"><div><h4>${tab === "in" ? "Te pide" : "Pides"}</h4><ul class="lines">${thumbs(items)}</ul></div>
     ${offer.length || r.offerText || r.money ? `<div><h4>${tab === "in" ? "Te ofrece" : "Ofreces"}</h4><ul class="lines">${thumbs(offer)}</ul>${r.offerText ? `<p>+ ${esc(str(r.offerText, 300))}</p>` : ""}${r.money ? `<p>+ ${eur(num(r.money, 0, 100000, 0))} en dinero</p>` : ""}</div>` : ""}</div>
     ${r.message ? `<p class="note">“${esc(str(r.message, 500))}”</p>` : ""}
@@ -920,7 +924,7 @@ async function exportData(){
     F().getDocs(F().query(col("requests"), F().where("to", "==", user.uid))).then(s => s.docs.map(d => d.data())).catch(() => []),
     F().getDocs(F().query(col("requests"), F().where("from", "==", user.uid))).then(s => s.docs.map(d => d.data())).catch(() => []),
     F().getDocs(F().query(col("reviews"), F().where("author", "==", user.uid))).then(s => s.docs.map(d => d.data())).catch(() => [])]);
-  const data = {cuenta:{uid:user.uid, email:user.email}, perfil:profile, contacto:contact, anuncios:L, solicitudesRecibidas:rin, solicitudesEnviadas:rout, reseñasEscritas:rev};
+  const data = {cuenta:{uid:user.uid, email:user.email}, perfil:profile, contacto:contact, anuncios:L, solicitudesRecibidas:rin, solicitudesEnviadas:rout, reseñasEscritas:rev, listasDeDeseos:await myWishlists(user.uid).catch(() => [])};
   const blob = new Blob([JSON.stringify(data, (k, v) => v?.toDate ? v.toDate().toISOString() : v, 2)], {type:"application/json"});
   const a = Object.assign(document.createElement("a"), {href:URL.createObjectURL(blob), download:"mis-datos-cardprix.json"}); a.click(); URL.revokeObjectURL(a.href);
 }
@@ -930,11 +934,228 @@ async function deleteAccount(){
     await fb.au.reauthenticateWithPopup(user, new fb.au.GoogleAuthProvider());
     const L = await listingsWhere("uid", user.uid).catch(() => []);
     for (const l of L) await F().deleteDoc(ref("listings", l.id));
+    for (const w of await myWishlists(user.uid).catch(() => [])) await F().deleteDoc(ref("wishlists", w.id)).catch(() => {});
+    for (const d of (await F().getDocs(F().query(col("wishhave"), F().where("uid", "==", user.uid))).catch(() => ({docs:[]}))).docs) await F().deleteDoc(d.ref).catch(() => {});
     await F().deleteDoc(ref("contacts", user.uid)).catch(() => {});
     const b = F().writeBatch(fb.db); b.delete(ref("users", user.uid)); if (profile?.nickLower) b.delete(ref("nicks", profile.nickLower)); await b.commit();
     await fb.au.deleteUser(user);
     cartReset(); ls.del("poke-names"); toast("Cuenta borrada. ¡Hasta pronto!"); location.hash = "#/";
   } catch(e) { toast("No se pudo borrar la cuenta. Vuelve a intentarlo."); }
+}
+
+/* ======================= LISTAS DE DESEOS ======================= */
+const SITE_URL = location.origin + location.pathname;
+function cleanWish(id, d){
+  if (!d) return null;
+  const cards = (Array.isArray(d.cards) ? d.cards : []).filter(c => c && ID_RE.test(c.id || "")).slice(0, 200)
+    .map(c => ({id:c.id, name:str(c.name, 80), n:str(String(c.n ?? ""), 12), setName:str(c.setName, 80), img:imgFor(c.id, c.img)}));
+  return {id, uid:d.uid, nick:str(d.nick, 20), avatar:num(d.avatar, 1, 1025, 25), title:str(d.title, 60) || "Lista de deseos", cards, createdAt:d.createdAt, updatedAt:d.updatedAt};
+}
+function cleanHave(d){
+  if (!d || !ID_RE.test(d.uid || "")) return null;
+  return {uid:d.uid, nick:str(d.nick, 20), avatar:num(d.avatar, 1, 1025, 25), localidad:str(d.localidad, 40),
+    cards:new Set((Array.isArray(d.cards) ? d.cards : []).filter(x => typeof x === "string" && ID_RE.test(x)))};
+}
+async function myWishlists(uid){
+  if (!fb) return [];
+  const s = await F().getDocs(F().query(col("wishlists"), F().where("uid", "==", uid), F().limit(50)));
+  return s.docs.map(d => cleanWish(d.id, d.data())).filter(Boolean).sort((a, b) => (b.updatedAt?.seconds || 0) - (a.updatedAt?.seconds || 0));
+}
+const wishLink = id => `${SITE_URL}#/lista/${id}`;
+function wishCard(w){
+  const imgs = w.cards.filter(c => c.img).slice(0, 4);
+  return `<a class="wcard" href="#/lista/${esc(w.id)}"><div class="wthumbs">${imgs.map(c => `<img src="${esc(imgSrc(c.img, "low"))}" alt="" loading="lazy" data-fallback>`).join("") || `<span class="muted small">Vacía</span>`}</div>
+    <b>${esc(w.title)}</b><span class="muted small">${w.cards.length} carta${w.cards.length === 1 ? "" : "s"} · ${esc(w.nick)}</span></a>`;
+}
+async function createWishlist(title){
+  const r = await F().addDoc(col("wishlists"), {uid:user.uid, nick:profile.nick, avatar:profile.avatar, title:str(title, 60) || "Mi lista de deseos", cards:[], createdAt:F().serverTimestamp(), updatedAt:F().serverTimestamp()});
+  return r.id;
+}
+function wishEntry(c){ return {id:c.id, name:str(c.name, 80), n:str(String(c.n ?? ""), 12), setName:str(c.set?.name || c.setName || "", 80), img:safeImg(c.img) && c.img.length <= 200 ? c.img : ""}; }
+async function saveWishCards(w){ await F().updateDoc(ref("wishlists", w.id), {cards:w.cards.map(c => ({id:c.id, name:c.name, n:c.n, setName:c.setName, img:safeImg(c.img) && c.img.length <= 200 ? c.img : ""})), nick:profile.nick, avatar:profile.avatar, updatedAt:F().serverTimestamp()}); }
+
+async function viewWishlists(token){
+  if (needLogin()) { view.innerHTML = `<section class="wrap"><div class="empty"><b>Entra para crear listas de deseos</b></div></section>`; return; }
+  view.innerHTML = `<section class="wrap"><div class="head"><div><h2>Listas de deseos</h2><p>Apunta las cartas que buscas y comparte el enlace. Quien las tenga podrá marcarlas y verás quién tiene cada una.</p></div></div>
+    <form class="newlist" id="newList"><input id="nlTitle" maxlength="60" placeholder="Nombre de la lista (ej: Me faltan de 151)" aria-label="Nombre de la nueva lista"><button class="btn red" type="submit">+ Crear lista</button></form>
+    <div class="wlists" id="wl"><p class="loading">Cargando…</p></div></section>`;
+  const W = await myWishlists(user.uid).catch(() => []); if (token !== routeToken) return;
+  $("#wl").innerHTML = W.length ? W.map(wishCard).join("") : `<div class="empty"><b>Aún no tienes listas</b>Crea una arriba y añade las cartas que buscas.</div>`;
+  $("#newList").addEventListener("submit", async e => {
+    e.preventDefault(); const b = e.submitter || $("#newList button"); b.disabled = true;
+    try { const id = await createWishlist($("#nlTitle").value); location.hash = "#/lista/" + id; }
+    catch(x) { toast("No se pudo crear la lista"); b.disabled = false; }
+  });
+}
+
+// botón "♥ Añadir a una lista de deseos" en el detalle de una carta
+document.addEventListener("click", e => { const t = e.target.closest("[data-wish]"); if (t) pickWishlist(t.dataset.wish); });
+async function pickWishlist(cardId){
+  if (needLogin()) return;
+  const body = sheet(`<h2>Añadir a una lista</h2><p class="loading">Cargando…</p>`);
+  const [c, W] = await Promise.all([getCard(cardId), myWishlists(user.uid).catch(() => [])]);
+  body.innerHTML = `<h2>Añadir a una lista</h2><p class="muted">${esc(c.name)} · ${esc(c.set?.name || "")} #${esc(c.n)}</p>
+    <ul class="offers">${W.map(w => `<li><button type="button" data-wpick="${esc(w.id)}"><span><b>${esc(w.title)}</b><small>${w.cards.length} cartas${w.cards.some(x => x.id === c.id) ? " · ya está en esta lista" : ""}</small></span><b class="p">+</b></button></li>`).join("")}</ul>
+    <form class="newlist" id="pwNew"><input id="pwTitle" maxlength="60" placeholder="O crea una lista nueva" aria-label="Nombre de la lista nueva"><button class="btn red" type="submit">Crear y añadir</button></form>`;
+  const add = async w => {
+    if (w.cards.some(x => x.id === c.id)) return toast("Ya estaba en la lista");
+    if (w.cards.length >= 200) return toast("La lista ya tiene 200 cartas");
+    w.cards.push(wishEntry(c)); await saveWishCards(w); closeModal($("#sheet")); toast(`Añadida a «${w.title}»`);
+  };
+  body.addEventListener("click", async e => { const b = e.target.closest("[data-wpick]"); if (!b) return; b.disabled = true; try { await add(W.find(w => w.id === b.dataset.wpick)); } catch(x) { toast("No se pudo añadir"); b.disabled = false; } });
+  $("#pwNew").addEventListener("submit", async e => {
+    e.preventDefault();
+    try { const id = await createWishlist($("#pwTitle").value); await add({id, title:str($("#pwTitle").value, 60) || "Mi lista de deseos", cards:[]}); }
+    catch(x) { toast("No se pudo crear la lista"); }
+  });
+}
+
+let wishClick = null;
+async function viewWishlist(id, token){
+  view.innerHTML = `<section class="wrap"><p class="loading">Cargando lista…</p></section>`;
+  if (!fb || !ID_RE.test(id || "")) { view.innerHTML = `<section class="wrap"><div class="empty"><b>Lista no encontrada</b></div></section>`; return; }
+  let w, haves, L;
+  try {
+    const [ws, hs] = await Promise.all([F().getDoc(ref("wishlists", id)), F().getDocs(F().query(col("wishhave"), F().where("listId", "==", id), F().limit(300)))]);
+    w = ws.exists() ? cleanWish(ws.id, ws.data()) : null; haves = hs.docs.map(d => cleanHave(d.data())).filter(Boolean);
+    L = await loadListings().catch(() => []);
+  } catch(e) { if (token === routeToken) view.innerHTML = `<section class="wrap"><div class="empty"><b>No se pudo cargar la lista</b>Recarga la página.</div></section>`; return; }
+  if (token !== routeToken) return;
+  if (!w) { view.innerHTML = `<section class="wrap"><div class="empty"><b>Esta lista ya no existe</b></div></section>`; return; }
+  const owner = user?.uid === w.uid;
+  let mine = new Set(haves.find(h => h.uid === user?.uid)?.cards || []);
+  const others = () => haves.filter(h => h.uid !== w.uid);
+  const whoHas = cid => others().filter(h => h.uid === user?.uid ? mine.has(cid) : h.cards.has(cid));
+  const forSale = cid => L.filter(l => l.cardId === cid && l.uid !== w.uid);
+
+  const draw = () => {
+    const people = others().map(h => ({...h, n:w.cards.filter(c => (h.uid === user?.uid ? mine : h.cards).has(c.id)).length})).filter(h => h.n).sort((a, b) => b.n - a.n);
+    const covered = w.cards.filter(c => whoHas(c.id).length || forSale(c.id).length).length;
+    view.innerHTML = `<section class="wrap">
+      <div class="whead">
+        <div><p class="crumbs">${owner ? `<a href="#/listas">Mis listas</a> ›` : "Lista de deseos de"} <a href="#/vendedor/${esc(w.uid)}" class="inl">${avatar(w.avatar)} ${esc(w.nick)}</a></p>
+          <h2 id="wTitle">${esc(w.title)}</h2>
+          <p class="muted">${w.cards.length} carta${w.cards.length === 1 ? "" : "s"} · <b class="have">${covered} con alguien que la tiene</b> · ${people.length} persona${people.length === 1 ? "" : "s"} han marcado cartas</p></div>
+        <div class="acts">
+          <button class="btn y" type="button" id="wShare">Compartir enlace</button>
+          ${owner ? `<button class="btn ghost sm" type="button" id="wRename">Renombrar</button><button class="btn ghost sm danger-b" type="button" id="wDel">Borrar lista</button>` : ""}
+        </div>
+      </div>
+      ${owner ? `<div class="wadd"><input id="wq" type="search" placeholder="Añade cartas: escribe un nombre (Umbreon, Charizard ex…)" aria-label="Buscar cartas para añadir" autocomplete="off"><div class="pick-grid" id="wres"></div></div>`
+        : user && profile ? `<div class="batchbar"><p><b>¿Tienes alguna de estas cartas?</b> Pulsa «La tengo» en las que tengas. ${esc(w.nick)} verá que las tienes y podrá escribirte.</p></div>`
+        : `<div class="batchbar"><p><b>¿Tienes alguna de estas cartas?</b> Entra con Google y márcalas para que ${esc(w.nick)} pueda escribirte.</p><button class="btn y sm" type="button" data-login>Entrar</button></div>`}
+      ${owner && people.length ? `<h3 class="sec sm">Quién tiene cartas de tu lista</h3><div class="people">${people.map(h => `<div class="person">
+          <a class="seller" href="#/vendedor/${esc(h.uid)}">${avatar(h.avatar)}<span>${esc(h.nick)}</span><small>${esc(h.localidad)}</small></a>
+          <span class="muted small">Tiene ${h.n} de ${w.cards.length}</span>
+          <button class="btn red sm" type="button" data-talk="${esc(h.uid)}">Hablar con ${esc(h.nick)}</button></div>`).join("")}</div>` : ""}
+      <div class="grid wgrid">${w.cards.map(c => {
+        const who = whoHas(c.id), sale = forSale(c.id), got = mine.has(c.id);
+        return `<article class="tile${who.length || sale.length ? " got" : ""}">
+          <button class="art" type="button" data-card="${esc(c.id)}" aria-label="Ver ${esc(c.name)}">${art(c, "low")}${who.length ? `<span class="bcount">${who.length}</span>` : ""}</button>
+          <div class="t-name" title="${esc(c.name)}">${esc(c.name)}</div>
+          <div class="t-sub">#${esc(c.n)}${c.setName ? " · " + esc(c.setName) : ""}</div>
+          <div class="who">${who.length ? `<span class="avs">${who.slice(0, 4).map(h => `<a href="#/vendedor/${esc(h.uid)}" title="${esc(h.nick)} (${esc(h.localidad)})">${avatar(h.avatar)}</a>`).join("")}</span><small>${who.length === 1 ? esc(who[0].nick) + " la tiene" : who.length + " la tienen"}</small>` : `<small class="muted">Nadie la ha marcado aún</small>`}</div>
+          ${sale.length ? `<button class="linkbtn small" type="button" data-listing="${esc(sale[0].id)}">${sale.length} en venta en el mercado</button>` : ""}
+          ${owner ? `<button class="btn ghost sm" type="button" data-wrm="${esc(c.id)}">Quitar de la lista</button>`
+            : `<button class="btn sm ${got ? "ok" : "ghost"}" type="button" data-have="${esc(c.id)}" aria-pressed="${got}">${got ? "✓ La tengo" : "La tengo"}</button>`}
+        </article>`;
+      }).join("") || `<div class="empty"><b>La lista está vacía</b>${owner ? "Busca cartas arriba o pulsa «♥ Añadir a una lista de deseos» en cualquier carta." : ""}</div>`}</div>
+    </section>`;
+    bind();
+  };
+
+  let saveT;
+  const saveMine = () => { clearTimeout(saveT); saveT = setTimeout(async () => {
+    const hid = id + "_" + user.uid, cards = [...mine].filter(cid => w.cards.some(c => c.id === cid)).slice(0, 200);
+    try {
+      if (cards.length) await F().setDoc(ref("wishhave", hid), {listId:id, uid:user.uid, nick:profile.nick, avatar:profile.avatar, localidad:profile.localidad, cards, updatedAt:F().serverTimestamp()});
+      else await F().deleteDoc(ref("wishhave", hid));
+      toast(cards.length ? `Guardado: tienes ${cards.length} de esta lista` : "Guardado");
+    } catch(e) { toast("No se pudo guardar. Inténtalo otra vez."); }
+  }, 600); };
+
+  const bind = () => {
+    $("#wShare").onclick = async () => {
+      const url = wishLink(id), text = `Busco estas cartas Pokémon: «${w.title}». Si tienes alguna, márcala aquí:`;
+      if (navigator.share) { try { await navigator.share({title:w.title, text, url}); return; } catch(e) { if (e.name === "AbortError") return; } }
+      const box = sheet(`<h2>Compartir lista</h2><p class="muted">Cualquiera con el enlace puede ver la lista y marcar las cartas que tiene.</p>
+        <div class="newlist"><input id="shUrl" readonly value="${esc(url)}" aria-label="Enlace de la lista"><button class="btn red" type="button" id="shCopy">Copiar</button></div>
+        <div class="acts"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(text + " " + url)}" target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a></div>`);
+      box.querySelector("#shCopy").onclick = async () => { try { await navigator.clipboard.writeText(url); } catch(e) { $("#shUrl").select(); document.execCommand?.("copy"); } toast("Enlace copiado"); };
+    };
+    if (owner) {
+      $("#wRename").onclick = async () => {
+        const t = str(window.prompt("Nuevo nombre de la lista", w.title) || "", 60); if (!t) return;
+        try { await F().updateDoc(ref("wishlists", id), {title:t, updatedAt:F().serverTimestamp()}); w.title = t; draw(); } catch(e) { toast("No se pudo renombrar"); }
+      };
+      $("#wDel").onclick = async () => {
+        if (!confirmBox("¿Borrar esta lista de deseos? Se perderán también las marcas de quién tiene cada carta.")) return;
+        try { await F().deleteDoc(ref("wishlists", id)); toast("Lista borrada"); location.hash = "#/listas"; } catch(e) { toast("No se pudo borrar"); }
+      };
+      const q = $("#wq"), res = $("#wres");
+      q.addEventListener("input", debounce(async () => {
+        const v = q.value.trim(); if (v.length < 3) { res.innerHTML = ""; return; }
+        res.innerHTML = `<p class="muted small">Buscando…</p>`;
+        const r = await searchCards(v, 1).catch(() => []); if (q.value.trim() !== v) return;
+        res.innerHTML = r.map(c => `<button type="button" data-wadd="${esc(c.id)}"${w.cards.some(x => x.id === c.id) ? " disabled" : ""}><div class="art">${art(c, "low")}</div>${esc(c.name)}<br><span class="muted">#${esc(c.n)}</span></button>`).join("") || `<p class="muted small">Sin resultados (prueba en inglés).</p>`;
+      }, 300));
+    }
+  };
+
+  view.removeEventListener("click", wishClick);
+  view.addEventListener("click", wishClick = async e => {
+    if (token !== routeToken) return;
+    const add = e.target.closest("[data-wadd]"), rm = e.target.closest("[data-wrm]"), hv = e.target.closest("[data-have]"), tk = e.target.closest("[data-talk]");
+    if (add && owner) {
+      if (w.cards.length >= 200) return toast("Máximo 200 cartas por lista");
+      add.disabled = true; const c = await getCard(add.dataset.wadd).catch(() => null); if (!c) return;
+      w.cards.push(wishEntry(c)); const qv = $("#wq").value;
+      try { await saveWishCards(w); toast(`${c.name} añadida`); } catch(x) { w.cards.pop(); toast("No se pudo añadir"); }
+      draw(); $("#wq").value = qv; $("#wq").dispatchEvent(new Event("input"));
+    }
+    if (rm && owner) { const i = w.cards.findIndex(c => c.id === rm.dataset.wrm); if (i < 0) return; const [x] = w.cards.splice(i, 1);
+      try { await saveWishCards(w); draw(); } catch(e) { w.cards.splice(i, 0, x); toast("No se pudo quitar"); } }
+    if (hv) {
+      if (needLogin()) return;
+      const cid = hv.dataset.have; mine.has(cid) ? mine.delete(cid) : mine.add(cid);
+      const me = haves.find(h => h.uid === user.uid); if (me) me.cards = new Set(mine); else haves.push({uid:user.uid, nick:profile.nick, avatar:profile.avatar, localidad:profile.localidad, cards:new Set(mine)});
+      draw(); saveMine();
+    }
+    if (tk && owner) talkTo(w, haves.find(h => h.uid === tk.dataset.talk));
+  });
+  draw();
+}
+
+// el dueño de la lista contacta con quien tiene sus cartas (crea una solicitud normal)
+async function talkTo(w, h){
+  if (!h || needLogin()) return;
+  const cards = w.cards.filter(c => h.cards.has(c.id)).slice(0, 20);
+  const wa = await F().getDoc(ref("contacts", user.uid)).then(s => s.exists() ? str(s.data().whatsapp, 15) : "").catch(() => "");
+  const body = sheet(`<h2>Hablar con ${esc(h.nick)}</h2><p class="muted">${esc(h.nick)} (${esc(h.localidad)}) tiene ${cards.length} carta${cards.length === 1 ? "" : "s"} de tu lista. Le llegará como solicitud; si la acepta, podréis hablar por WhatsApp.</p>
+    <form id="tkForm" novalidate>
+      <ul class="lines">${cards.map(c => `<li>${c.img ? `<img src="${esc(imgSrc(c.img, "low"))}" alt="">` : `<div class="mini"></div>`}<div><div class="nm">${esc(c.name)}</div><div class="sub">${esc(c.setName)} · #${esc(c.n)}</div></div><label class="chk"><input type="checkbox" value="${esc(c.id)}" checked> Pedir</label></li>`).join("")}</ul>
+      <fieldset class="seg"><legend>¿Qué propones?</legend><label><input type="radio" name="tkKind" value="compra" checked> Comprar</label><label><input type="radio" name="tkKind" value="cambio"> Intercambiar</label><label><input type="radio" name="tkKind" value="mixto"> Cartas + dinero</label></fieldset>
+      <label class="f">Mensaje <input id="tkMsg" maxlength="500" value="Hola, vi que tienes cartas de mi lista «${esc(w.title)}». ¿Hablamos?"></label>
+      <label class="f">Tu WhatsApp (solo lo verá ${esc(h.nick)}, opcional) <input id="tkWa" inputmode="tel" maxlength="15" value="${esc(wa)}" placeholder="34600111222"></label>
+      <p class="err" id="tkErr" hidden></p>
+      <button class="btn red" type="submit" id="tkBtn">Enviar a ${esc(h.nick)}</button></form>`);
+  $("#tkForm").addEventListener("submit", async e => {
+    e.preventDefault();
+    const err = t => { $("#tkErr").hidden = !t; $("#tkErr").textContent = t; };
+    const pick = [...body.querySelectorAll(".lines input:checked")].map(i => i.value);
+    const items = cards.filter(c => pick.includes(c.id)).map(c => ({listingId:"", cardId:c.id, name:c.name, num:c.n, setName:c.setName, img:safeImg(c.img) ? c.img : "", qty:1, price:null}));
+    if (!items.length) return err("Marca al menos una carta.");
+    let phone = $("#tkWa").value.replace(/\D/g, "").replace(/^00/, ""); if (/^[67]\d{8}$/.test(phone)) phone = "34" + phone; phone = phone.slice(0, 15);
+    const other = await getUser(h.uid).catch(() => null); if (!other) return err("Este usuario ya no existe.");
+    $("#tkBtn").disabled = true; err("");
+    try {
+      await F().addDoc(col("requests"), {from:user.uid, to:h.uid, fromNick:profile.nick, toNick:other.nick, fromAvatar:profile.avatar, toAvatar:other.avatar,
+        items, offer:[], offerText:"", money:0, kind:body.querySelector("input[name=tkKind]:checked").value, message:str($("#tkMsg").value, 500),
+        fromContact:phone, toContact:"", status:"pendiente", createdAt:F().serverTimestamp(), updatedAt:F().serverTimestamp()});
+      if (phone) F().setDoc(ref("contacts", user.uid), {whatsapp:phone}).catch(() => {});
+      closeModal($("#sheet")); toast(`Solicitud enviada a ${other.nick}`); location.hash = "#/solicitudes";
+    } catch(x) { err("No se pudo enviar. Inténtalo otra vez."); $("#tkBtn").disabled = false; }
+  });
 }
 
 /* ======================= DENUNCIAS Y MODERACIÓN ======================= */

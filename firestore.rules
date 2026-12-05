@@ -151,6 +151,36 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ---------- listas de deseos (públicas por enlace) ----------
+    function validWish(d) {
+      return d.keys().hasOnly(['uid', 'nick', 'avatar', 'title', 'cards', 'createdAt', 'updatedAt'])
+        && d.uid == me() && cleanText(d.title, 60) && d.title.size() >= 1
+        && d.cards is list && d.cards.size() <= 200
+        && nickOk(d.nick) && d.avatar is int
+        && d.updatedAt == request.time;
+    }
+    match /wishlists/{id} {
+      allow read: if true;
+      allow create: if active() && validWish(request.resource.data) && request.resource.data.createdAt == request.time;
+      allow update: if active() && resource.data.uid == me() && validWish(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if signedIn() && (resource.data.uid == me() || isAdmin());
+    }
+    // "yo tengo estas cartas de tu lista": un documento por persona y lista
+    match /wishhave/{hid} {
+      allow read: if true;
+      allow create, update: if active()
+        && request.resource.data.keys().hasOnly(['listId', 'uid', 'nick', 'avatar', 'localidad', 'cards', 'updatedAt'])
+        && request.resource.data.uid == me()
+        && str(request.resource.data.listId, 1, 40) && hid == request.resource.data.listId + '_' + me()
+        && exists(path('wishlists', request.resource.data.listId))
+        && request.resource.data.cards is list && request.resource.data.cards.size() >= 1 && request.resource.data.cards.size() <= 200
+        && nickOk(request.resource.data.nick) && request.resource.data.avatar is int
+        && cleanText(request.resource.data.localidad, 40)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if signedIn() && (resource.data.uid == me() || isAdmin());
+    }
+
     // ---------- denuncias y moderación ----------
     match /reports/{id} {
       allow create: if active()
