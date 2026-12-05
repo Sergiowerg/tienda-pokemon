@@ -1,4 +1,4 @@
-import { SITE, FIREBASE_CONFIG, ADMIN_UIDS } from "./config.js?v=477837";
+import { SITE, FIREBASE_CONFIG, ADMIN_UIDS } from "./config.js?v=478274";
 
 /* =====================================================================
    CardPrix · mercado de cartas Pokémon entre particulares de Jaén
@@ -1028,11 +1028,14 @@ async function viewWishlist(id, token){
   const whoHas = cid => others().filter(h => h.uid === user?.uid ? mine.has(cid) : h.cards.has(cid));
   const forSale = cid => L.filter(l => l.cardId === cid && l.uid !== w.uid);
 
+  view.innerHTML = `<section class="wrap"><div id="whead"></div>${owner ? `<div class="wadd" id="wpick"></div>`
+      : user && profile ? `<div class="batchbar"><p><b>¿Tienes alguna de estas cartas?</b> Pulsa «La tengo» en las que tengas. ${esc(w.nick)} verá que las tienes y podrá escribirte.</p></div>`
+      : `<div class="batchbar"><p><b>¿Tienes alguna de estas cartas?</b> Entra con Google y márcalas para que ${esc(w.nick)} pueda escribirte.</p><button class="btn y sm" type="button" data-login>Entrar</button></div>`}<div id="wmain"></div></section>`;
+
   const draw = () => {
     const people = others().map(h => ({...h, n:w.cards.filter(c => (h.uid === user?.uid ? mine : h.cards).has(c.id)).length})).filter(h => h.n).sort((a, b) => b.n - a.n);
     const covered = w.cards.filter(c => whoHas(c.id).length || forSale(c.id).length).length;
-    view.innerHTML = `<section class="wrap">
-      <div class="whead">
+    $("#whead").innerHTML = `<div class="whead">
         <div><p class="crumbs">${owner ? `<a href="#/listas">Mis listas</a> ›` : "Lista de deseos de"} <a href="#/vendedor/${esc(w.uid)}" class="inl">${avatar(w.avatar)} ${esc(w.nick)}</a></p>
           <h2 id="wTitle">${esc(w.title)}</h2>
           <p class="muted">${w.cards.length} carta${w.cards.length === 1 ? "" : "s"} · <b class="have">${covered} con alguien que la tiene</b> · ${people.length} persona${people.length === 1 ? "" : "s"} han marcado cartas</p></div>
@@ -1040,14 +1043,12 @@ async function viewWishlist(id, token){
           <button class="btn y" type="button" id="wShare">Compartir enlace</button>
           ${owner ? `<button class="btn ghost sm" type="button" id="wRename">Renombrar</button><button class="btn ghost sm danger-b" type="button" id="wDel">Borrar lista</button>` : ""}
         </div>
-      </div>
-      ${owner ? `<div class="wadd"><input id="wq" type="search" placeholder="Añade cartas: escribe un nombre (Umbreon, Charizard ex…)" aria-label="Buscar cartas para añadir" autocomplete="off"><div class="pick-grid" id="wres"></div></div>`
-        : user && profile ? `<div class="batchbar"><p><b>¿Tienes alguna de estas cartas?</b> Pulsa «La tengo» en las que tengas. ${esc(w.nick)} verá que las tienes y podrá escribirte.</p></div>`
-        : `<div class="batchbar"><p><b>¿Tienes alguna de estas cartas?</b> Entra con Google y márcalas para que ${esc(w.nick)} pueda escribirte.</p><button class="btn y sm" type="button" data-login>Entrar</button></div>`}
-      ${owner && people.length ? `<h3 class="sec sm">Quién tiene cartas de tu lista</h3><div class="people">${people.map(h => `<div class="person">
+      </div>`;
+    $("#wmain").innerHTML = `${owner && people.length ? `<h3 class="sec sm">Quién tiene cartas de tu lista</h3><div class="people">${people.map(h => `<div class="person">
           <a class="seller" href="#/vendedor/${esc(h.uid)}">${avatar(h.avatar)}<span>${esc(h.nick)}</span><small>${esc(h.localidad)}</small></a>
           <span class="muted small">Tiene ${h.n} de ${w.cards.length}</span>
           <button class="btn red sm" type="button" data-talk="${esc(h.uid)}">Hablar con ${esc(h.nick)}</button></div>`).join("")}</div>` : ""}
+      ${owner && w.cards.length ? `<h3 class="sec sm">Cartas de la lista (${w.cards.length})</h3>` : ""}
       <div class="grid wgrid">${w.cards.map(c => {
         const who = whoHas(c.id), sale = forSale(c.id), got = mine.has(c.id);
         return `<article class="tile${who.length || sale.length ? " got" : ""}">
@@ -1056,11 +1057,10 @@ async function viewWishlist(id, token){
           <div class="t-sub">#${esc(c.n)}${c.setName ? " · " + esc(c.setName) : ""}</div>
           <div class="who">${who.length ? `<span class="avs">${who.slice(0, 4).map(h => `<a href="#/vendedor/${esc(h.uid)}" title="${esc(h.nick)} (${esc(h.localidad)})">${avatar(h.avatar)}</a>`).join("")}</span><small>${who.length === 1 ? esc(who[0].nick) + " la tiene" : who.length + " la tienen"}</small>` : `<small class="muted">Nadie la ha marcado aún</small>`}</div>
           ${sale.length ? `<button class="linkbtn small" type="button" data-listing="${esc(sale[0].id)}">${sale.length} en venta en el mercado</button>` : ""}
-          ${owner ? `<button class="btn ghost sm" type="button" data-wrm="${esc(c.id)}">Quitar de la lista</button>`
+          ${owner ? `<button class="btn ghost sm" type="button" data-wtog="${esc(c.id)}">Quitar de la lista</button>`
             : `<button class="btn sm ${got ? "ok" : "ghost"}" type="button" data-have="${esc(c.id)}" aria-pressed="${got}">${got ? "✓ La tengo" : "La tengo"}</button>`}
         </article>`;
-      }).join("") || `<div class="empty"><b>La lista está vacía</b>${owner ? "Busca cartas arriba o pulsa «♥ Añadir a una lista de deseos» en cualquier carta." : ""}</div>`}</div>
-    </section>`;
+      }).join("") || `<div class="empty"><b>La lista está vacía</b>${owner ? "Elige una expansión arriba y toca las cartas que buscas." : ""}</div>`}</div>`;
     bind();
   };
 
@@ -1073,6 +1073,78 @@ async function viewWishlist(id, token){
       toast(cards.length ? `Guardado: tienes ${cards.length} de esta lista` : "Guardado");
     } catch(e) { toast("No se pudo guardar. Inténtalo otra vez."); }
   }, 600); };
+
+  // ---- selector rápido (solo el dueño): por expansión o por nombre ----
+  const pickMap = new Map();           // cardId -> entrada para la lista
+  let pickMode = "set", curSet = null, allSets = null, wSaveT, drawT;
+  const inList = cid => w.cards.some(c => c.id === cid);
+  const queueSave = () => {
+    clearTimeout(wSaveT); clearTimeout(drawT);
+    drawT = setTimeout(draw, 350);
+    wSaveT = setTimeout(async () => { try { await saveWishCards(w); } catch(e) { toast("No se pudo guardar la lista. Revisa tu conexión."); } }, 900);
+  };
+  const toggle = cid => {
+    const i = w.cards.findIndex(c => c.id === cid);
+    if (i >= 0) w.cards.splice(i, 1);
+    else { if (w.cards.length >= 200) return toast("Máximo 200 cartas por lista"); const e = pickMap.get(cid); if (!e) return; w.cards.push(e); }
+    $$(`[data-wtog="${CSS.escape(cid)}"]`).forEach(b => { if (b.closest("#wpick")) { b.classList.toggle("on", inList(cid)); b.setAttribute("aria-pressed", String(inList(cid))); } });
+    pickCount(); queueSave();
+  };
+  const pickCount = () => { const el = $("#wpCount"); if (el && curSet) { const n = curSet.cards.filter(c => inList(c.id)).length; el.textContent = n ? `${n} de esta expansión en tu lista` : ""; } };
+  const pickTile = c => { pickMap.set(c.id, c); const on = inList(c.id);
+    return `<button type="button" class="ptile${on ? " on" : ""}" data-wtog="${esc(c.id)}" aria-pressed="${on}" title="${esc(c.name)} #${esc(c.n)}"><div class="art">${art(c, "low")}</div><span>${esc(c.name)}</span><small>#${esc(c.n)}</small></button>`; };
+  const loadAllSets = async () => {
+    if (allSets) return allSets;
+    const series = await Promise.all((await getSeries()).filter(s => s.id !== "tcgp").map(s => getSerie(s.id).catch(() => null)));
+    allSets = series.filter(Boolean).flatMap(s => s.sets.map(x => ({...x, serie:s.name, date:s.date || ""}))).reverse();
+    allSets.sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    return allSets;
+  };
+  const drawPicker = async () => {
+    const box = $("#wpick"); if (!box) return;
+    const tabs = `<div class="tabs"><button type="button" data-pm="set" class="${pickMode === "set" ? "on" : ""}">Por expansión</button><button type="button" data-pm="name" class="${pickMode === "name" ? "on" : ""}">Por nombre</button></div>`;
+    if (pickMode === "name") {
+      box.innerHTML = `${tabs}<input id="wq" type="search" placeholder="Escribe un nombre (Umbreon, Charizard ex…)" aria-label="Buscar cartas para añadir" autocomplete="off"><p class="muted small">Toca una carta para añadirla; tócala otra vez para quitarla.</p><div class="pick-grid wpg" id="wres"></div>`;
+      const q = $("#wq"), res = $("#wres");
+      q.addEventListener("input", debounce(async () => {
+        const v = q.value.trim(); if (v.length < 3) { res.innerHTML = ""; return; }
+        res.innerHTML = `<p class="muted small">Buscando…</p>`;
+        const r = await searchCards(v, 1).catch(() => []); if (q.value.trim() !== v) return;
+        res.innerHTML = r.map(c => pickTile({id:c.id, name:c.name, n:String(c.n), setName:"", img:c.img})).join("") || `<p class="muted small">Sin resultados (prueba en inglés).</p>`;
+        r.forEach(c => getCard(c.id).then(full => { const e = pickMap.get(c.id); if (e) e.setName = str(full.set?.name || "", 80); }).catch(() => {}));
+      }, 300));
+      q.focus(); return;
+    }
+    if (curSet) {
+      box.innerHTML = `${tabs}<div class="wpset">${curSet.logo ? `<img src="${esc(curSet.logo)}.webp" alt="" data-fallback>` : ""}<div><b>${esc(curSet.name)}</b><span class="muted small" id="wpCount"></span></div>
+          <button class="btn ghost sm" type="button" id="wpBack">Cambiar expansión</button></div>
+        <div class="wptools"><input id="wpf" type="search" placeholder="Filtrar por nombre o número" aria-label="Filtrar cartas de la expansión"><button class="btn ghost sm" type="button" id="wpAll">Añadir todas</button></div>
+        <p class="muted small">Toca una carta para añadirla a la lista; tócala otra vez para quitarla. Se guarda solo.</p>
+        <div class="pick-grid wpg" id="wpg">${curSet.cards.map(pickTile).join("")}</div>`;
+      pickCount();
+      $("#wpBack").onclick = () => { curSet = null; drawPicker(); };
+      $("#wpf").addEventListener("input", debounce(() => { const v = $("#wpf").value.trim().toLowerCase();
+        $$("#wpg .ptile").forEach(b => { const c = pickMap.get(b.dataset.wtog); b.hidden = !!v && !(c.name.toLowerCase().includes(v) || String(c.n).toLowerCase() === v); }); }, 120));
+      $("#wpAll").onclick = () => {
+        const add = curSet.cards.filter(c => !inList(c.id));
+        if (!add.length) return toast("Ya están todas en tu lista");
+        if (w.cards.length + add.length > 200) return toast(`No caben: la lista admite 200 cartas y añadirías ${add.length}`);
+        if (!confirmBox(`¿Añadir las ${add.length} cartas de ${curSet.name} a la lista?`)) return;
+        w.cards.push(...add); drawPicker(); queueSave();
+      };
+      return;
+    }
+    box.innerHTML = `${tabs}<input id="wsq" type="search" placeholder="Busca la expansión: 151, Evolving Skies, Base Set…" aria-label="Buscar expansión" autocomplete="off"><div class="wsets" id="wsets"><p class="muted small">Cargando expansiones…</p></div>`;
+    const sets = await loadAllSets().catch(() => []);
+    const drawSets = () => {
+      const v = ($("#wsq")?.value || "").trim().toLowerCase();
+      const l = (v ? sets.filter(x => x.name.toLowerCase().includes(v) || x.id.toLowerCase() === v || x.serie.toLowerCase().includes(v)) : sets).slice(0, v ? 40 : 12);
+      const el = $("#wsets"); if (!el) return;
+      el.innerHTML = (v ? "" : `<p class="muted small">Últimas expansiones (escribe para buscar cualquier otra):</p>`) +
+        (l.map(x => `<button type="button" class="wset" data-wset="${esc(x.id)}">${x.logo ? `<img src="${esc(x.logo)}.webp" alt="" loading="lazy" data-fallback>` : ""}<b>${esc(x.name)}</b><small>${esc(x.serie)}${x.total ? " · " + esc(x.total) + " cartas" : ""}</small></button>`).join("") || `<p class="muted small">No hay expansiones con ese nombre.</p>`);
+    };
+    $("#wsq")?.addEventListener("input", debounce(drawSets, 120)); drawSets();
+  };
 
   const bind = () => {
     $("#wShare").onclick = async () => {
@@ -1090,31 +1162,28 @@ async function viewWishlist(id, token){
       };
       $("#wDel").onclick = async () => {
         if (!confirmBox("¿Borrar esta lista de deseos? Se perderán también las marcas de quién tiene cada carta.")) return;
+        clearTimeout(wSaveT);
         try { await F().deleteDoc(ref("wishlists", id)); toast("Lista borrada"); location.hash = "#/listas"; } catch(e) { toast("No se pudo borrar"); }
       };
-      const q = $("#wq"), res = $("#wres");
-      q.addEventListener("input", debounce(async () => {
-        const v = q.value.trim(); if (v.length < 3) { res.innerHTML = ""; return; }
-        res.innerHTML = `<p class="muted small">Buscando…</p>`;
-        const r = await searchCards(v, 1).catch(() => []); if (q.value.trim() !== v) return;
-        res.innerHTML = r.map(c => `<button type="button" data-wadd="${esc(c.id)}"${w.cards.some(x => x.id === c.id) ? " disabled" : ""}><div class="art">${art(c, "low")}</div>${esc(c.name)}<br><span class="muted">#${esc(c.n)}</span></button>`).join("") || `<p class="muted small">Sin resultados (prueba en inglés).</p>`;
-      }, 300));
     }
   };
 
   view.removeEventListener("click", wishClick);
   view.addEventListener("click", wishClick = async e => {
     if (token !== routeToken) return;
-    const add = e.target.closest("[data-wadd]"), rm = e.target.closest("[data-wrm]"), hv = e.target.closest("[data-have]"), tk = e.target.closest("[data-talk]");
-    if (add && owner) {
-      if (w.cards.length >= 200) return toast("Máximo 200 cartas por lista");
-      add.disabled = true; const c = await getCard(add.dataset.wadd).catch(() => null); if (!c) return;
-      w.cards.push(wishEntry(c)); const qv = $("#wq").value;
-      try { await saveWishCards(w); toast(`${c.name} añadida`); } catch(x) { w.cards.pop(); toast("No se pudo añadir"); }
-      draw(); $("#wq").value = qv; $("#wq").dispatchEvent(new Event("input"));
+    const tg = e.target.closest("[data-wtog]"), hv = e.target.closest("[data-have]"), tk = e.target.closest("[data-talk]");
+    const pm = e.target.closest("[data-pm]"), ws = e.target.closest("[data-wset]");
+    if (pm && owner) { pickMode = pm.dataset.pm; drawPicker(); return; }
+    if (ws && owner) {
+      ws.disabled = true;
+      try { const s = await getSet(ws.dataset.wset); curSet = {...s, cards:s.cards.map(c => ({id:c.id, name:str(c.name, 80), n:str(String(c.n), 12), setName:str(s.name, 80), img:c.img}))}; drawPicker(); $("#wpick").scrollIntoView({block:"start"}); }
+      catch(x) { toast("No se pudo cargar la expansión"); ws.disabled = false; }
+      return;
     }
-    if (rm && owner) { const i = w.cards.findIndex(c => c.id === rm.dataset.wrm); if (i < 0) return; const [x] = w.cards.splice(i, 1);
-      try { await saveWishCards(w); draw(); } catch(e) { w.cards.splice(i, 0, x); toast("No se pudo quitar"); } }
+    if (tg && owner) {
+      if (!pickMap.has(tg.dataset.wtog)) { const c = w.cards.find(x => x.id === tg.dataset.wtog); if (c) pickMap.set(c.id, c); }
+      toggle(tg.dataset.wtog); return;
+    }
     if (hv) {
       if (needLogin()) return;
       const cid = hv.dataset.have; mine.has(cid) ? mine.delete(cid) : mine.add(cid);
@@ -1123,7 +1192,7 @@ async function viewWishlist(id, token){
     }
     if (tk && owner) talkTo(w, haves.find(h => h.uid === tk.dataset.talk));
   });
-  draw();
+  draw(); if (owner) drawPicker();
 }
 
 // el dueño de la lista contacta con quien tiene sus cartas (crea una solicitud normal)
